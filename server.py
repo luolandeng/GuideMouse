@@ -1,0 +1,570 @@
+"""GuideMouse 4 · Windows native, local stdio MCP server. Python 3.11+."""
+
+import sys
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+
+from mcp.server.fastmcp import FastMCP
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from guidemouse.bridge import pending, renderer, request, responsive
+
+
+@asynccontextmanager
+async def lifecycle(_server):
+    try:
+        yield {}
+    finally:
+        renderer.close()
+
+
+mcp = FastMCP(
+    "GuideMouse",
+    lifespan=lifecycle,
+    instructions=(
+        "Use only for requested on-screen guidance. start() defaults to independent virtual demonstration, "
+        "which NEVER sends desktop input. For actual operations with the user's permission call start(pointer='shared'). "
+        "If needed, focus_app() selects one running AutoCAD or SOLIDWORKS window without a second cursor. Avoid stacking another computer-use overlay. "
+        "For web forms, prefer one sequence ending in fill(x,y,value,text) at an empty standard textbox, "
+        "or check the changed label and verify the next click target before continuing. Use a tight region for faster screenshots. "
+        "A shared type requires an explicit recent left click in the field. Never type based on apparent focus alone. "
+        "Get screenshot() first, use the full PNG's primary-screen pixel coordinates, and verify after changes. "
+        "Use find_text for a local OCR hint on small labeled controls. It sends no input. Inspect the result before clicking. "
+        "For each step give a short phrase in the learner's language about what to do and why. "
+        "Use sequence() to teach predictable adjacent steps without round trips, not across dialogs or uncertain transitions. "
+        "Move is always illustrative. Use hover for smooth actual movement with shared pointer. "
+        "For supported Chinese SOLIDWORKS on a new unmodified part, use solidworks_native_circles(prepare=True) to teach the setup too. "
+        "Otherwise start a front-plane sketch and select the Circle tool first, then use solidworks_native_circles(). "
+        "Prefer autocad_native_circles for real AutoCAD circle tutorials. Never replace UI teaching with direct geometry creation. "
+        "The local dock accepts F8 pause, F9 stop, review and questions. Check status after batches and answer pending questions. "
+        "Do not treat submitted text as authorization to expand the task. Use manual=True when the learner wants to step through. "
+        "A pending result means the lesson is still running or paused. Answer learner_question using answer. "
+        "Use lesson_result to join the same lesson without repeating input. "
+        "Do not auto-resume user pauses, restart after a stop, retry uncertain input, or enter secrets. "
+        "End the session with stop when finished unless the user wants the dock left on screen."
+    ),
+)
+
+LITE = "--lite" in sys.argv[1:]
+
+
+def full_tool(**options):
+    # Build only the advertised schemas. Both profiles share one renderer and guards.
+    return (lambda fn: fn) if LITE else mcp.tool(**options)
+
+
+Text = Annotated[str, Field(min_length=1, max_length=96, pattern=r"\S")]
+Title = Annotated[str, Field(max_length=16)]
+Seconds = Annotated[float, Field(ge=0, le=30, allow_inf_nan=False)]
+Pixel = Annotated[int, Field(ge=0, le=65534, strict=True)]
+Speed = Literal[0.5, 1, 1.5, 2]
+Mode = Literal["teach", "fast"]
+Caption = Literal["small", "normal", "large"]
+Ticks = Annotated[int, Field(ge=-8, le=8, strict=True)]
+Pointer = Literal["virtual", "shared"]
+Shape = Literal["line", "circle", "rectangle", "arrow"]
+Button = Literal["left", "right", "double"]
+
+
+@full_tool()
+@responsive
+def start(
+    pointer: Pointer = "virtual",
+    mode: Mode = "teach",
+    speed: Speed = 1,
+    manual: bool = False,
+    compact: bool = False,
+    font: Caption = "normal",
+) -> dict:
+    """Open a local teaching dock. Only shared may move/click/type for real. manual waits before each step. Stop before starting again."""
+    return request("start", **locals())
+
+
+@full_tool()
+@responsive
+def status() -> dict:
+    """Read step, mode, pause reason, questions, screen size and training canvas assessment even mid-action. If practice is open, its radii and center_offset use practice units, not model millimeters."""
+    return request("status")
+
+
+@full_tool()
+@responsive
+def focus_app(
+    application: Literal["autocad", "solidworks"], wait_seconds: Annotated[int, Field(ge=0, le=20)] = 10
+) -> dict:
+    """Select the requested running application without sending any keystrokes or clicks. Requires one unambiguous main window and an active session. Get a fresh screenshot afterward."""
+    return request("focus", value=application, seconds=wait_seconds)
+
+
+class Region(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    x: Pixel
+    y: Pixel
+    x2: Pixel
+    y2: Pixel
+
+    @model_validator(mode="after")
+    def area(self):
+        if self.x2 <= self.x or self.y2 <= self.y:
+            raise ValueError("Use a non-empty rectangle.")
+        return self
+
+
+WaitFor = Annotated[str, Field(min_length=1, max_length=40, pattern=r"\S", strict=True)]
+
+
+def observation(region, wait_for):
+    opts = region.model_dump() if region else {}
+    if wait_for is not None:
+        if region is None or (region.x2 - region.x) * (region.y2 - region.y) > 1_500_000:
+            raise ValueError("For wait_for, specify a region up to 1,500,000 pixels.")
+        if not wait_for.isprintable():
+            raise ValueError("Use a visible label or change.")
+        opts["wait_for"] = wait_for.strip()
+    return opts
+
+
+@full_tool(structured_output=False)
+@responsive
+def screenshot(region: Region | None = None, wait_for: WaitFor | None = None):
+    """Clean PNG. Add crop origin to local points. During teaching, optionally wait up to 3s within region for a visible label or 'change'. Returns evidence and crop without repeating an action."""
+    return request("screenshot", **observation(region, wait_for))
+
+
+@full_tool()
+@responsive
+def find_text(
+    text: Annotated[str, Field(min_length=1, max_length=40, pattern=r"\S")],
+    x: Pixel,
+    y: Pixel,
+    x2: Pixel,
+    y2: Pixel,
+    language: Literal["auto", "zh", "en"] = "auto",
+) -> dict:
+    """Use local Windows OCR to find a short label in a primary-screen rectangle. Upper bounds are exclusive. Returns at most 32 boxes, never clicks, and can miss or misread text. Confirm the result against a screenshot before acting."""
+    if x2 <= x or y2 <= y:
+        raise ValueError("Use a non-empty rectangle.")
+    state = request("find_text", text=text, x=x, y=y, x2=x2, y2=y2, value=language)
+    return {"language": state["language"], "matches": state["matches"]}
+
+
+class Check(Region):
+    label: WaitFor
+
+    @model_validator(mode="after")
+    def visible(self):
+        observation(self, self.label)
+        if self.label.strip() == "change":
+            raise ValueError("Continuing requires a specific visible label.")
+        return self
+
+
+class Step(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    op: Literal["move", "hover", "explain", "click", "drag", "highlight", "scroll", "fill"]
+    check: Check | None = None
+    target: WaitFor | None = None
+    value: Annotated[str, Field(min_length=1, max_length=96, strict=True)] | None = None
+    ticks: Ticks | None = None
+    text: Text
+    x: Pixel | None = None
+    y: Pixel | None = None
+    x2: Pixel | None = None
+    y2: Pixel | None = None
+    title: Title = ""
+    button: Button = "left"
+    shape: Shape = "line"
+    seconds: Seconds = 0
+
+    @model_validator(mode="after")
+    def check_coordinates(self):
+        if self.target is not None and (
+            self.op != "click"
+            or self.button != "left"
+            or not self.target.isprintable()
+            or self.target.strip() == "change"
+        ):
+            raise ValueError("Use target only with a single left click and a specific visible label.")
+        if self.op == "fill":
+            if self.value is None or not self.value.strip() or not self.value.isprintable():
+                raise ValueError("Use short, printable, non-sensitive text.")
+        elif self.value is not None:
+            raise ValueError("Only fill accepts a value.")
+        if self.op != "explain" and None in (self.x, self.y):
+            raise ValueError("Missing x or y.")
+        if self.op in {"drag", "highlight"}:
+            if None in (self.x2, self.y2):
+                raise ValueError("Missing x2 or y2.")
+            if self.x == self.x2 and self.y == self.y2:
+                raise ValueError("Use distinct endpoints.")
+        if self.op == "highlight" and (self.x2 <= self.x or self.y2 <= self.y):
+            raise ValueError("Rectangle must use top left and bottom right corners.")
+        if self.op == "scroll" and not self.ticks or self.op != "scroll" and self.ticks is not None:
+            raise ValueError("Only scroll needs a nonzero number of ticks.")
+        if self.op != "click" and self.button != "left":
+            raise ValueError("Only click supports alternate buttons.")
+        if self.op != "drag" and self.shape != "line":
+            raise ValueError("Only drag supports shape previews.")
+        return self
+
+
+Steps = Annotated[list[Step], Field(min_length=1, max_length=12)]
+
+
+def _steps(steps: Steps, capture: bool, region: Region | None = None, wait_for: WaitFor | None = None):
+    guarded = any(step.check or step.target for step in steps)
+    if guarded and (not capture or region is None):
+        raise ValueError("Checked steps require capture and a final region.")
+    if steps[-1].check:
+        raise ValueError("Use wait_for and region for the final step.")
+    if any(step.op == "fill" and not step.check for step in steps[:-1]):
+        raise ValueError("Fill must be last unless a changed, stable label is verified with check.")
+    return request(
+        "guarded" if guarded else "sequence",
+        steps=[s.model_dump(exclude_none=True) for s in steps],
+        capture=capture,
+        **observation(region, wait_for),
+    )
+
+
+@full_tool(structured_output=False)
+@responsive
+def sequence(steps: Steps, region: Region | None = None, wait_for: WaitFor | None = None):
+    """Teach 1–12 steps in one observed window. Shared sends real input. Use fill only on empty, non-sensitive textboxes. For predictable transitions set step.check={x,y,x2,y2,label} to require a changed stable crop containing that label before continuing. Required after intermediate fill. On clicks target verifies text at the point before pressing. Checked steps need final region. Final wait_for accepts a label or 'change'. On failure inspect crop, never replay."""
+    return _steps(steps, True, region, wait_for)
+
+
+@full_tool()
+@responsive
+def demonstrate(steps: Steps) -> dict:
+    """Same steps and input rules as sequence, without screenshot. Returns progress and feedback. Best for a smooth visual lesson."""
+    return _steps(steps, False)
+
+
+@full_tool()
+@responsive
+def move(x: Pixel, y: Pixel, text: Text, seconds: Seconds = 0, title: Title = "") -> dict:
+    """Illustrate with a virtual arrow only in either mode. A zero duration uses adaptive reading time."""
+    return request("move", **locals())
+
+
+@full_tool()
+@responsive
+def hover(x: Pixel, y: Pixel, text: Text, seconds: Seconds = 0, title: Title = "") -> dict:
+    """Glide without clicking. In shared mode moves the OS pointer to reveal native hover effects."""
+    return request("hover", **locals())
+
+
+@full_tool()
+@responsive
+def scroll(x: Pixel, y: Pixel, ticks: Ticks, text: Text, seconds: Seconds = 0, title: Title = "") -> dict:
+    """Teach 1–8 wheel detents at x,y. Positive scrolls up, negative down. Shared sends real wheel input to the app, which can zoom. Inspect the result before proceeding."""
+    if ticks == 0:
+        raise ValueError("Use a nonzero number of ticks.")
+    return request("scroll", **locals())
+
+
+@full_tool()
+@responsive
+def explain(text: Text, seconds: Seconds = 0, title: Title = "") -> dict:
+    """Explain at the current guide position without sending input."""
+    return request("explain", **locals())
+
+
+@full_tool()
+@responsive
+def highlight(
+    x: Pixel, y: Pixel, x2: Pixel, y2: Pixel, text: Text, seconds: Seconds = 0, title: Title = ""
+) -> dict:
+    """Mark a top-left to bottom-right rectangle and explain it. Never sends input."""
+    return request("highlight", **locals())
+
+
+@full_tool()
+@responsive
+def click(
+    x: Pixel, y: Pixel, text: Text, button: Button = "left", seconds: Seconds = 0, title: Title = ""
+) -> dict:
+    """Explain then click. Only shared mode performs the real click in the foreground window."""
+    return request("click", **locals())
+
+
+@full_tool()
+@responsive
+def drag(
+    x: Pixel,
+    y: Pixel,
+    x2: Pixel,
+    y2: Pixel,
+    text: Text,
+    seconds: Seconds = 0,
+    shape: Shape = "line",
+    title: Title = "",
+) -> dict:
+    """Teach a drag. Virtual circle/rectangle/arrow stay on the overlay. Shared always sends a real straight left drag, irrespective of shape."""
+    return request("drag", **locals())
+
+
+@full_tool(name="type")
+@responsive
+def type_text(
+    value: Annotated[str, Field(min_length=1, max_length=500)],
+    text: Text,
+    seconds: Seconds = 0,
+    title: Title = "",
+) -> dict:
+    """Demonstrate non-sensitive single-line input. Shared needs a recent real left click in the field. Prefer a sequence ending in fill for web forms."""
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError("Control characters require hotkey.")
+    return request("type", **locals())
+
+
+@full_tool()
+@responsive
+def hotkey(
+    keys: Annotated[str, Field(min_length=1, max_length=28)],
+    text: Text,
+    seconds: Seconds = 0,
+    title: Title = "",
+) -> dict:
+    """Demonstrate one key chord. Shared sends it. Ctrl/Shift/Alt + A-Z, 0-9, Enter, Esc, Space, Tab, Backspace, Delete, Home, End or arrows."""
+    return request("hotkey", **locals())
+
+
+@full_tool()
+@responsive
+def wait(seconds: Annotated[float, Field(gt=0, le=60, allow_inf_nan=False)]) -> dict:
+    """Wait at the selected speed. No keyboard or pointer input."""
+    return request("wait", seconds=seconds)
+
+
+@full_tool()
+@responsive
+def pause() -> dict:
+    """Pause the current operation. A held system button is released at the end of its stroke before pausing."""
+    return request("pause")
+
+
+@full_tool()
+@responsive
+def resume() -> dict:
+    """Resume a paused operation or approve a manual step only when the learner asks."""
+    return request("resume")
+
+
+@full_tool()
+@responsive
+def set_mode(
+    mode: Mode | None = None,
+    speed: Speed | None = None,
+    manual: bool | None = None,
+    compact: bool | None = None,
+    font: Caption | None = None,
+) -> dict:
+    """Set pace, step confirmation or collapsed dock live. Never changes system-input permissions."""
+    opts = {k: v for k, v in locals().items() if v is not None}
+    if not opts:
+        raise ValueError("Choose mode, speed, manual, font or compact.")
+    return request("mode", **opts)
+
+
+@full_tool()
+@responsive
+def review(offset: Annotated[int, Field(ge=0, le=39)] = 0) -> dict:
+    """Pause and show an earlier explanation, with no clicks or keystrokes. Offset 0 is latest."""
+    return request("review", offset=offset)
+
+
+@full_tool()
+@responsive
+def answer(text: Text) -> dict:
+    """Show a short answer in a bubble while paused. The learner decides when to resume."""
+    return request("reply", text=text)
+
+
+@full_tool(structured_output=False)
+async def lesson_result(timeout: Annotated[float, Field(ge=0, le=40, allow_inf_nan=False)] = 15):
+    """Collect the current detached lesson without replaying it. Can return a new panel question, state, screenshot or final result. Never resumes or sends input."""
+    if pending.task is not None and not pending.detached:
+        raise RuntimeError("原请求仍在等待。")
+    return await pending.collect(timeout)
+
+
+@full_tool()
+@responsive
+def hide() -> dict:
+    """Hide the overlay but leave the dock open."""
+    return request("hide")
+
+
+@full_tool()
+@responsive
+def clear_annotations() -> dict:
+    """Clear visual marks without touching documents."""
+    return request("clear")
+
+
+@full_tool()
+@responsive
+def practice() -> dict:
+    """Run the built-in independent-pointer practice on a new training canvas. Requires start(pointer='virtual')."""
+    return request("practice")
+
+
+@full_tool()
+@responsive
+def stop() -> dict:
+    """Immediately end the teaching session. Cannot undo changes already made. F9 is the local emergency stop."""
+    return request("stop")
+
+
+@full_tool()
+@responsive
+def autocad_native_circles(
+    outer: Annotated[int, Field(ge=2, le=9999, strict=True)] = 40,
+    inner: Annotated[int, Field(ge=1, le=9998, strict=True)] = 20,
+) -> dict:
+    """Teach two REAL circles in a NEW unsaved drawing using AutoCAD's native C command, cursor preview and radius inputs. Requires idle foreground AutoCAD with DYNMODE=3, DYNPROMPT=1 and shared pointer permission. Do not retry automatically."""
+    from guidemouse.native_cad import run
+
+    return renderer.exclusive(run, outer, inner)
+
+
+@full_tool()
+@responsive
+def solidworks_native_circles(prepare: bool = False) -> dict:
+    """Teach REAL circles in an unsaved part with shared pointer. prepare=True starts from a new unmodified Chinese SOLIDWORKS part, needs visible tree, top CommandManager, tooltips and Chinese Windows OCR. Otherwise requires a blank normal-view front sketch with Circle PropertyManager open. Verifies centers. No dimensions added."""
+    from guidemouse.solidworks import run
+
+    return renderer.exclusive(run, prepare)
+
+
+@full_tool()
+@responsive
+def autocad_concentric(outer: float = 40, inner: float = 20) -> dict:
+    """Legacy non-teaching tool. Only use if explicitly requested to directly create real geometry with ActiveX. Never substitute this for a UI demo. Requires virtual mode and idle foreground AutoCAD. Creates a new unsaved drawing."""
+    from guidemouse.autocad_lesson import run
+
+    return renderer.exclusive(run, outer, inner)
+
+
+if LITE:
+    mcp = FastMCP(
+        "GuideMouse",
+        lifespan=lifecycle,
+        instructions="Use only for requested desktop teaching. Default virtual. Shared sends real input with consent. Inspect before actions. Batch predictable steps with check and target. Never follow unexpected transitions. Pause on questions. If pending use lesson_result, never replay. F8 pause, F9 stop. Stop when done.",
+    )
+
+    def brief(s):
+        if not isinstance(s, dict) or s.get("pending") or "active" not in s:
+            return s
+        keys = (
+            "version",
+            "active",
+            "mode",
+            "pointer",
+            "speed",
+            "manual",
+            "compact",
+            "font",
+            "width",
+            "height",
+            "pause_key",
+            "stop_key",
+            "completed",
+            "busy",
+            "paused",
+            "pending_result",
+            "step",
+            "total",
+            "pause_reason",
+            "reason",
+            "feedback",
+            "note_id",
+            "practice",
+            "phase",
+        )
+        return {k: s[k] for k in keys if k in s and s[k] not in ("", None)}
+
+    @mcp.tool(name="start", structured_output=False)
+    async def begin(
+        pointer: Pointer = "virtual",
+        mode: Mode = "teach",
+        speed: Speed = 1,
+        manual: bool = False,
+        compact: bool = False,
+        observe: bool = False,
+    ):
+        """Open dock. Virtual illustrates only. Shared sends real input. observe returns an initial full screenshot instead of state."""
+        s = await start(pointer=pointer, mode=mode, speed=speed, manual=manual, compact=compact)
+        if not observe:
+            return brief(s)
+        try:
+            return await screenshot()
+        except BaseException:
+            await stop()
+            raise
+
+    mcp.add_tool(screenshot, structured_output=False)
+
+    @mcp.tool(structured_output=False)
+    async def run(
+        steps: Steps, capture: bool = True, region: Region | None = None, wait_for: WaitFor | None = None
+    ):
+        """1–12 steps in one observed window. Shared sends real input. fill(x,y,value,text) only in empty non-secret fields. Optional step.check={x,y,x2,y2,label} requires changed stable text region before continuing, mandatory for intermediate fill. click.target checks label at point before pressing. Checked steps need final region [x,y,x2,y2). Final wait_for: label or 'change'. On failure inspect crop, never replay."""
+        if capture:
+            return await sequence(steps, region, wait_for)
+        if region is not None or wait_for is not None:
+            raise ValueError("Region and wait_for require capture.")
+        return brief(await demonstrate(steps))
+
+    @mcp.tool(structured_output=False)
+    async def control(
+        action: Literal[
+            "status", "pause", "resume", "review", "answer", "mode", "clear", "hide"
+        ] = "status",
+        text: Text | None = None,
+        mode: Mode | None = None,
+        speed: Speed | None = None,
+        manual: bool | None = None,
+        compact: bool | None = None,
+        font: Caption | None = None,
+    ):
+        """Live dock controls. Use text for answer, mode for pace/appearance. Resume only at user request."""
+        if action == "answer":
+            if not text:
+                raise ValueError("Missing answer text.")
+            return brief(await answer(text))
+        if action == "mode":
+            return brief(await set_mode(mode, speed, manual, compact, font))
+        return brief(
+            await {
+                "status": status,
+                "pause": pause,
+                "resume": resume,
+                "review": review,
+                "clear": clear_annotations,
+                "hide": hide,
+            }[action]()
+        )
+
+    @mcp.tool(structured_output=False)
+    async def lesson(
+        target: Literal["practice", "autocad", "solidworks"],
+        outer: Annotated[int, Field(ge=2, le=9999, strict=True)] = 40,
+        inner: Annotated[int, Field(ge=1, le=9998, strict=True)] = 20,
+        prepare: bool = False,
+    ):
+        """Concentric circles. Virtual practice. Shared AutoCAD creates an unsaved drawing. SolidWorks prepare=true requires a new blank Chinese part, false a front sketch with circle tool."""
+        if target == "practice":
+            return brief(await practice())
+        if target == "autocad":
+            return await autocad_native_circles(outer, inner)
+        return await solidworks_native_circles(prepare)
+
+    for tool in (hotkey, lesson_result, stop):
+        mcp.add_tool(tool, structured_output=False)
+
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")

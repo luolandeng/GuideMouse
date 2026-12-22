@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuideMouse · Browser practice</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background-color:#f3f6fc;background-image:radial-gradient(#d5dfea 1px,transparent 1px);background-size:24px 24px;font:16px system-ui;color:#132a48;display:grid;place-items:center;min-height:100vh}
+main{padding:clamp(20px,5vw,54px);border-radius:24px;background:#fff;border:1px solid #d9e2ef;width:min(85vw,680px);box-shadow:0 16px 48px #0d295516}small{color:#255fce;font-weight:700;letter-spacing:.08em}h1{font-size:clamp(21px,4vw,35px);margin:12px 0}p{line-height:1.7;color:#52657e}button{background:#215dd6;color:white;border:0;border-radius:10px;font:inherit;padding:12px 18px;cursor:pointer}output{font-size:14px;margin-left:10px}
+svg{display:block;margin:0 auto;width:min(100%,32vh)}button:disabled{opacity:.55}
+</style><main><small>GUIDEMOUSE　/　WEB</small><h1>用同一个圆心画两个圆</h1>
+<p>两次落笔的位置相同。第二次只拖一半的距离，就能画出半径减半的内圆。</p>
+<svg viewBox="0 0 240 220" aria-label="外圆和内圆共用圆心"><g stroke="#2868db" stroke-width="2" fill="none"><circle cx="120" cy="110" r="100"/><circle cx="120" cy="110" r="50"/><path stroke-dasharray="4 4" d="M120 110h100"/></g><circle cx="120" cy="110" r="4" fill="#142d49"/></svg>
+<button>播放指针讲解</button><output aria-live="polite"></output></main>
+<script src="guide.js"></script><script>
+const button=document.querySelector("button"), out=document.querySelector("output");
+button.onclick=async()=>{
+  if(GuideMouse.status().active)return;
+  const r=document.querySelector("svg").getBoundingClientRect();
+  const steps=["黑点就是两个圆的圆心。","从圆心向右拖出外圆。","回到同一圆心，把半径减半。"].map((text,i)=>({
+    x:(r.x+r.width*[120,220,170][i]/240)/innerWidth,y:(r.y+r.height/2)/innerHeight,text
+  }));
+  out.textContent="";button.disabled=true;
+  try{const res=await GuideMouse.play(steps);out.textContent=res.state==="completed"?"完成 3 步":"已停止"}
+  finally{button.disabled=false}
+};
+</script></html>

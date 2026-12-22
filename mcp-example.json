@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "guidemouse": {
+      "command": "C:\\Path\\To\\python.exe",
+      "args": [
+        "-X",
+        "utf8",
+        "D:\\Tools\\GuideMouse-MCP\\server.py"
+      ]
+    }
+  }
+}
