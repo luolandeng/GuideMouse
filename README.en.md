@@ -2,7 +2,11 @@
 
 [简体中文](README.md) · [Browser and emulator adapters](ADAPTERS.md) · [Dependencies](THIRD_PARTY.md)
 
-Teach a desktop workflow with a visible pointer, short captions and a small control panel. Learners can pause with F8, ask a question, review an explanation or stop with F9. The default virtual pointer never sends system clicks.
+**GuideMouse lets your AI assistant show you how to use software on your Windows desktop.**
+
+Connect it to an MCP-compatible assistant and ask, “Show me how to draw two concentric circles in SOLIDWORKS.” A pointer shows you where to click, and captions explain each step. Pause, ask a question or review the last explanation whenever you need to.
+
+The default virtual pointer leaves your mouse free. Authorize shared mode only when you want the assistant to click for you.
 
 ![Drawing two concentric circles in a SOLIDWORKS sketch with GuideMouse](docs/demo.gif)
 

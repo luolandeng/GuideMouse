@@ -2,7 +2,11 @@
 
 [English](README.en.md) · [使用接口](接口.md) · [浏览器与 MuMu](ADAPTERS.md) · [验收记录](docs/validation.md) · [依赖与素材](THIRD_PARTY.md)
 
-GuideMouse 在 Windows 桌面上用虚拟指针、中文气泡和底部面板演示操作。默认不控制你的鼠标，按 F8 暂停或继续，按 F9 停止。需要实际点击时，先明确授权使用共享指针。
+**GuideMouse 让 AI 在你的 Windows 桌面上手把手教你用软件。**
+
+接入支持 MCP 的 AI 助手后，试着说一句「教我在 SOLIDWORKS 里画两个同心圆」。指针会标出该点哪里，中文气泡会解释每一步。跟不上时，你可以随时暂停、提问或回看讲解。
+
+默认使用独立指针，不占用你的鼠标。需要 AI 实际点击时，再授权使用共享指针。
 
 ![在 SOLIDWORKS 草图中以原点为圆心画两个同心圆](docs/demo.gif)
 
