@@ -1,6 +1,6 @@
 # Dependencies and media
 
-This private build contains project source and a local Windows build of the GuideMouse host. No public license has been granted for the project. Keep attribution and license files with any third-party code you redistribute.
+This build contains project source and a local Windows build of the GuideMouse host. No public license has been granted for the project. Keep attribution and license files with any third-party code you redistribute.
 
 | Component | Use | License in installed package metadata |
 | --- | --- | --- |

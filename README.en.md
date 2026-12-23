@@ -34,4 +34,4 @@ The Windows controls are currently in Chinese. Captions can be provided in the l
 
 ## Development
 
-Use `build.ps1 -QA` for the test host. Run tests individually. Some scripts capture the desktop, send input or create CAD files and require a dedicated practice environment. See [build notes](开发说明.md) before running them. The repository is private and has no public license.
+Use `build.ps1 -QA` for the test host. Run tests individually. Some scripts capture the desktop, send input or create CAD files and require a dedicated practice environment. See [build notes](开发说明.md) before running them.
