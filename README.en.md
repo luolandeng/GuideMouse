@@ -4,7 +4,9 @@
 
 Teach a desktop workflow with a visible pointer, short captions and a small control panel. Learners can pause with F8, ask a question, review an explanation or stop with F9. The default virtual pointer never sends system clicks.
 
-![Three steps on the built-in practice canvas](docs/demo.gif)
+![Drawing two concentric circles in a SOLIDWORKS sketch with GuideMouse](docs/demo.gif)
+
+[Watch the full SOLIDWORKS recording (30 s, MP4)](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [Download GuideMouse](https://github.com/luolandeng/GuideMouse/releases/latest)
 
 ## Try it on Windows
 

@@ -4,7 +4,9 @@
 
 GuideMouse 在 Windows 桌面上用虚拟指针、中文气泡和底部面板演示操作。默认不控制你的鼠标，按 F8 暂停或继续，按 F9 停止。需要实际点击时，先明确授权使用共享指针。
 
-![GuideMouse 实录，从同一个圆心画外圆和内圆](docs/demo.gif)
+![在 SOLIDWORKS 草图中以原点为圆心画两个同心圆](docs/demo.gif)
+
+[观看 SOLIDWORKS 完整操作实录（30 秒，MP4）](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [下载 GuideMouse](https://github.com/luolandeng/GuideMouse/releases/latest)
 
 ## 快速开始
 

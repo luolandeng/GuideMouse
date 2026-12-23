@@ -24,4 +24,6 @@ python -X utf8 tests/web.py
 python -X utf8 tests/antigravity_install.py
 ```
 
-录制使用 tests/virtual_demo.py，参数为 --own-stage 和一个未使用过的文件名。只在专用空闲的 2560 × 1600 Windows 桌面上运行，需 FFmpeg。录制时保持通知和其他窗口关闭。仓库内的 GIF 和发布包中的 MP4 来自同一段实录。未用外部网站或付费账户作演示。
+README 的动图截自此前录制的 SOLIDWORKS 操作视频。完整 MP4 展示从选择前视基准面到退出圆工具的过程。它用于展示操作方式，本次 4.4 的验收范围见上表。
+
+要另行录制独立练习画布，请在空闲的 2560 × 1600 Windows 桌面上运行 tests/virtual_demo.py，参数为 --own-stage 和一个未用过的文件名。需安装 FFmpeg，并关闭通知和其他窗口。

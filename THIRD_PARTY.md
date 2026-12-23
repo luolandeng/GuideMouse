@@ -11,4 +11,4 @@ This build contains project source and a local Windows build of the GuideMouse h
 
 Requirements files reference these packages. The archives do not redistribute their wheels, Python, browser binaries, FFmpeg, Windows components, CAD programs or fonts. Microsoft .NET Framework, Windows APIs, fonts and optional installed applications remain subject to their own licenses. This inventory covers direct dependencies only.
 
-The preview shows the project's own practice canvas and Windows window chrome. It was recorded locally with the virtual pointer. The toolbar icon is built by tools/AppIcon.cs. The replay player retains filenames for optional CAD recordings. Those videos, user drawings, personal paths and client settings are excluded. Review transitive dependencies, branding and any new media before a public release.
+The preview is an excerpt from a local screen recording of GuideMouse working in a new SOLIDWORKS part. It shows the SOLIDWORKS interface and GuideMouse control panel. No CAD software, user drawings or private configuration files are bundled. The toolbar icon is built by tools/AppIcon.cs.
