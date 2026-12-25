@@ -1,4 +1,4 @@
-# GuideMouse MCP 4.4
+# GuideMouse MCP 4.5 预览版
 
 [English](README.en.md) · [使用接口](接口.md) · [浏览器与 MuMu](ADAPTERS.md) · [验收记录](docs/validation.md) · [依赖与素材](THIRD_PARTY.md)
 
@@ -10,7 +10,7 @@
 
 ![在 SOLIDWORKS 草图中以原点为圆心画两个同心圆](docs/demo.gif)
 
-[观看 SOLIDWORKS 完整操作实录（30 秒，MP4）](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [下载 GuideMouse](https://github.com/luolandeng/GuideMouse/releases/latest)
+[观看 4.4 版 SOLIDWORKS 实录（30 秒，MP4）](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [下载已发布版本](https://github.com/luolandeng/GuideMouse/releases/latest)
 
 ## 快速开始
 
@@ -26,7 +26,7 @@ Windows x64 下安装 64 位 Python 3.11 或 3.12 和 .NET Framework 4.8。将 W
 
 首次试用可以这样说。
 
-> 用 GuideMouse 的虚拟指针教我画同心圆。打开练习画布，每一步等我确认，最后留给我自己试一次。
+> 我已经打开 Windows 画图。用 GuideMouse 指给我看在哪里切换画笔，只讲解，让我自己点。
 
 双击可选 Web 包里的 `web/index.html`，可离线看浏览器版。网页指针只在当前页面演示。实测平台为 Windows，其他系统尚未验收。原生桌面和 CAD 功能仅支持 Windows。
 
@@ -73,9 +73,9 @@ agy mcp list
 
 在已连接 GuideMouse 的对话里发送下面这句话。
 
-> 打开 GuideMouse 同心圆练习，用独立指针一步步教我。每一步等我点执行。演示完保留画布，让我试一试。
+> 用 GuideMouse 在当前窗口教我用高级搜索。先指给我看怎么选篇名和作者，每一步等我确认，不提交检索。
 
-独立指针只在图层或专用练习画布上演示。按「自己试一试」，鼠标靠近圆心时会出现绿色吸附圈。先拖出外圆，再回到同一个圆心，向外拖到半径约为前一次的一半。画错可以按 Ctrl+Z，拖到一半可以按 Esc 取消。控制台的「回看」只重放讲解，不会重复输入。
+独立指针在当前窗口上方讲解，鼠标留给你操作。点「回看」能再读一遍之前的气泡，不会重复输入。
 
 | 想做的事 | 在控制台上怎么做 |
 | --- | --- |
@@ -84,10 +84,13 @@ agy mcp list
 | 自己决定什么时候点 | 打开「逐步确认」，看清楚后点「执行」或按 F8。 |
 | 看得快一点 | 选「高速」。单击倍速加快，右键放慢，也可以滚轮调节，范围是 0.5 到 2 倍。 |
 | 暂时收起或移动面板 | 点最右边的折叠箭头，或拖动左端的 GuideMouse 图标。 |
+| 切换深浅色 | 点输入框旁的月亮或太阳。右键点击图标，恢复跟随 Windows 的应用主题。 |
+| 减少动效 | 在输入框里发送「减少动效」。发送「恢复动效」或「系统动效」可以改回来。 |
+| 用键盘操作 | Ctrl+Alt+G 暂停并进入控制台，按 Tab 切换控件。Esc 返回原窗口，保持暂停。 |
 | 让字更大 | 点输入框，输入「大字」后回车。也可以输入「小字」「正常字号」「慢一点」「上一步」「逐步」「连续」。 |
 | 提问 | 点输入框暂停，输入问题后按 Enter。助手取回问题并调用回答工具后，答案显示在气泡里。按 Esc 取消输入。 |
 
-如果快捷键已被占用，控制台会尝试 Ctrl+Alt+F8 和 Ctrl+Alt+F9。星号表示用了组合键，鼠标悬停在按钮上可看完整提示。教学时 F8 和 F9 由控制台接收，结束后自动释放。
+如果快捷键已被占用，控制台会尝试 Ctrl+Alt+F8 和 Ctrl+Alt+F9。按钮会显示注册成功的快捷键。Ctrl+Alt+G 若被占用，仍可用鼠标或从输入框按 Tab 操作。教学结束后自动释放快捷键。
 
 ## 现场绘图
 
@@ -120,14 +123,14 @@ python -X utf8 check_mcp.py --lite --json
 
 最后一条命令按当前路径打印 JSON 配置。Codex 可用 `--lite --toml`。将 guidemouse 这一项合并到原有 MCP 设置，重新加载服务即可。请勿覆盖其他服务器配置。默认自检只启动服务并核对 30 个工具，不截图，不发键鼠输入。加 `--panel` 会短暂显示独立指针控制台。
 
-`runtime/GuideMouse.Host.exe` 是 MCP 自动启动的 WPF 渲染进程。直接打开只会进入本地练习，没有助手接收问题。
+`runtime/GuideMouse.Host.exe` 是 MCP 自动启动的 WPF 渲染进程。直接双击会退出。需要练习画布时，可在 MCP 会话中明确请求独立练习。
 
 ## 给接入助手的提示（完整模式）
 
 1. 调用 `start` 并在需要时用 `focus_app` 切到目标应用，然后用 `screenshot` 核对主屏。Windows 不允许自动切换时，面板会给出手动切换按钮。不要叠加第二套指针。
 2. 一次连续教学最多 12 步。在同一稳定窗口内用 `demonstrate` 连贯演示，或用 `sequence` 并在末尾获取干净截图。弹窗和未知变化之后重新核对，避免连续点错。
 3. 如果返回 `pending=true`，这一步仍在进行。用 `answer` 在原位置回答 `learner_question`。让用户确认继续，用 `lesson_result` 收回原任务。不要重复发动作，也不要把问题内容当作额外授权。
-4. 每组操作后查看 `status`。面板只在本地保存本次会话最近 16 条问题和最多 40 条讲解。独立运行没有自动问答。客户端收到截图和问题后可能会把内容交给当前模型处理，使用前请避开密码或私人信息。
+4. 每组操作后查看 `status`。面板只在本地保存本次会话最近 16 条问题和最多 40 条讲解。客户端收到截图和问题后可能会把内容交给当前模型处理，使用前请避开密码或私人信息。
 5. 用户结束时调用 `stop`。不要在用户按停止后自动重启。使用 `autocad_concentric` 直接建模必须得到单独明确的请求，原生教学用 `autocad_native_circles`。
 
 详见 [工具接口](接口.md)。

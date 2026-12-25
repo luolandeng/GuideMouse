@@ -35,15 +35,16 @@ partial class Guide
                                                    FontWeights.DemiBold, FontStretches.Normal);
     static readonly Typeface sans =
         new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-    static readonly string accent = "#195ACD";
-    static readonly string ink = "#12213B";
+    Brush paper { get { return B(PanelSurface); } }
+    static readonly Brush white = B("#FFFFFF"), activeBlue = B("#426A9D");
+    static readonly Brush brushPointer = B("#232325");
     static readonly Geometry arrow = Geometry.Parse(
         "M1,1 Q0,-.6 2,.1 L24.6,15.8 Q26.3,17.3 24,17.6 L14.3,18.5 8.5,26.6 Q7.1,28.3 6.6,26.4 Z");
-    static readonly Pen edge = P("#0E2342", 1.9);
-    static readonly Pen ringEdge = P("#DA367CF4", 1.6), ringReverse = P("#FF9D53", 1.8),
+    static readonly Pen edge = P("#FFFFFF", 2.2);
+    static readonly Pen ringEdge = P("#CC386BA4", 1.6), ringReverse = P("#A87332", 1.8),
                         rim = P("#75FFFFFF", 1.3);
-    static readonly Pen line = P("#3F85FF", 2.15), fine = P("#984C98FF", 1.4);
-    static readonly Brush focusBrush = B("#20497EFF"), paper = B("#FCFFFFFF");
+    static readonly Pen line = P("#537FB6", 2.15), fine = P("#985580AD", 1.4);
+    static readonly Brush focusBrush = B("#0E537FB6");
     static readonly Dictionary<string, Geometry> symbols = new Dictionary<string, Geometry> {
         { "pointer", Geometry.Parse("M2,2 L17,11 10,12.2 6.5,18 Z") },
         { "click", Geometry.Parse("M1,7 L4,8 M7,1 L8,4 M2.5,2.5 L4.6,4.6 M7,7 L18,11 13,12.5 11,18 Z") },
@@ -214,6 +215,15 @@ partial class Guide
             vertical.Add(area.Top - h - 20);
             vertical.Add(area.Bottom + 20);
         }
+        // Keep the balloon attached to the target when a previous mark
+        // occupies most of the canvas. Offer both sides of the mark before
+        // resorting to a distant corner.
+        for (int j = Math.Max(0, marks.Count - 4); j < marks.Count; j++)
+        {
+            var extent = marks[j].Bounds();
+            vertical.Add(extent.Top - h - 16);
+            vertical.Add(extent.Bottom + 16);
+        }
         vertical.Add(at.Y - h / 2);
         vertical.Add(at.Y - h + 38);
         vertical.Add(at.Y - 38);
@@ -318,14 +328,14 @@ partial class Guide
         bool replay = review && answer == null;
         string icon = replay ? "review" : c.icon;
         string header = replay ? "回看  ·  " + c.title : c.title;
-        var title = Format(header, 13.3, accent, medium);
-        title.MaxTextWidth = 176;
+        var title = Format(header, 15.5, Ink, medium);
+        title.MaxTextWidth = Math.Max(48, Math.Min(230, wide-260));
         title.MaxLineCount = 1;
         title.Trimming = TextTrimming.CharacterEllipsis;
-        double size = fontSize == "large" ? 20 : fontSize == "small" ? 14.5 : 16.5;
-        double lineHeight = fontSize == "large" ? 30 : fontSize == "small" ? 23 : 26;
-        var body = Format(c.body, size, ink, regular);
-        double maxText = Math.Min(Math.Max(305, size * 18.5), wide - 96);
+        double size = fontSize == "large" ? 21 : fontSize == "small" ? 15 : 17;
+        double lineHeight = fontSize == "large" ? 31 : fontSize == "small" ? 24 : 27;
+        var body = Format(c.body, size, Ink, regular);
+        double maxText = Math.Max(60, Math.Min(Math.Max(305, size * 18.5), wide - 96));
         body.MaxTextWidth = maxText;
         body.LineHeight = lineHeight;
         double textWidth = Math.Ceiling(body.Width);
@@ -347,15 +357,15 @@ partial class Guide
             textWidth = Math.Ceiling(body.Width);
         }
         string chip = c.keys;
-        if (string.IsNullOrEmpty(chip) && c.total > 0)
+        if (string.IsNullOrEmpty(chip) && c.total > 1)
             chip = string.Format("{0:00} / {1:00}", c.step, c.total);
-        var shortcut = Format(chip, 12.2, c.keys.Length > 0 ? "#355583" : "#415F82", sans);
+        var shortcut = Format(chip, c.keys.Length > 0 ? 13.5 : 13, c.keys.Length > 0 ? Ink : Muted, sans);
         shortcut.MaxTextWidth = 132;
         shortcut.MaxLineCount = 1;
         shortcut.Trimming = TextTrimming.CharacterEllipsis;
-        double rightWidth = chip.Length == 0 ? 0 : shortcut.Width + 34;
-        double w = Math.Ceiling(Math.Max(214, Math.Max(title.Width + 32 + rightWidth, textWidth) + 38));
-        double h = Math.Ceiling(body.Height + 58);
+        double rightWidth = chip.Length == 0 ? 0 : shortcut.Width + 32;
+        double w = Math.Ceiling(Math.Max(218, Math.Max(title.Width + 38 + rightWidth, textWidth) + 40));
+        double h = Math.Ceiling(body.Height + 68);
         var at = c.at;
         var r = Place(at, w, h, native || physical, replay ? Rect.Empty : c.reserve);
         double x = r.Left, y = r.Top;
@@ -365,8 +375,9 @@ partial class Guide
         g.PushTransform(new ScaleTransform(factor, factor, x, y));
         bool above = r.Bottom <= at.Y;
         double side = above ? 1 : -1;
+        if (lessMotion) opacity = 1;
         g.PushOpacity(opacity);
-        g.PushTransform(new TranslateTransform(0, side * (1 - opacity) * 5));
+        g.PushTransform(new TranslateTransform(0, side * (1 - opacity) * 8));
         double tailX = Limit(at.X, x + 25, r.Right - 25), tailY = above ? r.Bottom : y;
         if ((above || r.Top > at.Y) && Math.Abs(at.X - tailX) < 76)
         {
@@ -374,11 +385,19 @@ partial class Guide
             double t = Limit(at.X - tailX, -8, 8);
             using (var p = triangle.Open())
             {
-                p.BeginFigure(new Point(tailX - 12, tailY - side), true, true);
+                p.BeginFigure(new Point(tailX - 15, tailY - side), true, true);
                 p.BezierTo(new Point(tailX - 6, tailY), new Point(tailX + t - 4, tailY + 9 * side),
-                           new Point(tailX + t, tailY + 10 * side), true, true);
+                           new Point(tailX + t, tailY + 13 * side), true, true);
                 p.BezierTo(new Point(tailX + t + 4, tailY + 9 * side), new Point(tailX + 6, tailY),
-                           new Point(tailX + 12, tailY - side), true, true);
+                           new Point(tailX + 15, tailY - side), true, true);
+            }
+            if (!native && !physical && c.reserve.IsEmpty && area.IsEmpty &&
+                Math.Abs(tailY - at.Y) > 100 && Math.Abs(at.X - tailX) < 12)
+            {
+                var a = new Point(at.X, at.Y - side * 32);
+                var b = new Point(tailX + t, tailY + side * 12);
+                var connector = new Pen(B("#93686B73"), 1.2) { DashStyle = DashStyles.Dot };
+                g.DrawLine(connector, a, b);
             }
             DrawPaper(g, r);
             g.DrawGeometry(paper, null, triangle);
@@ -396,8 +415,8 @@ partial class Guide
                     var a = new Point(at.X - direction * 24, at.Y);
                     var b = new Point(edgeX + direction * 9, edgeY);
                     g.DrawLine(P("#DEFFFFFF", 3.35), a, b);
-                    g.DrawLine(P("#DB326BF1", 1.5), a, b);
-                    g.DrawEllipse(B("#326BF1"), rim, a, 2.7, 2.7);
+                    g.DrawLine(P("#C4637A99", 1.5), a, b);
+                    g.DrawEllipse(B("#496B94"), rim, a, 2.7, 2.7);
                 }
                 var sideTail = new StreamGeometry();
                 using (var p = sideTail.Open())
@@ -411,52 +430,46 @@ partial class Guide
                 g.DrawGeometry(paper, null, sideTail);
             }
         }
-        g.DrawRoundedRectangle(B("#EAF2FF"), null, new Rect(x + 17, y + 13, 23, 23), 7, 7);
-        g.PushTransform(new TranslateTransform(x + 20.5, y + 16.5));
-        g.PushTransform(new ScaleTransform(.79, .79));
+        // The icon and position marker repeat the dock's circular motif.
+        string tone = icon == "done" ? Ready : Ink;
+        g.DrawEllipse(B(Well), null, new Point(x+33, y+29), 14, 14);
+        g.PushTransform(new TranslateTransform(x+25, y+21));
+        g.PushTransform(new ScaleTransform(.8, .8));
         Geometry shape;
-        if (!symbols.TryGetValue(icon, out shape))
-            shape = symbols["pointer"];
-        g.DrawGeometry(null, P(accent, 2), shape);
+        if (!symbols.TryGetValue(icon, out shape)) shape = symbols["pointer"];
+        g.DrawGeometry(null, P(tone, 2.1), shape);
         g.Pop();
         g.Pop();
-        g.DrawText(title, new Point(x + 48, y + 24.5 - title.Height / 2));
-        if (!string.IsNullOrEmpty(chip))
+        g.DrawText(title, new Point(x + 56, y + 29 - title.Height / 2));
+        if (chip.Length > 0)
         {
-            if (c.keys.Length == 0)
+            double end = r.Right - 19;
+            if (c.keys.Length > 0)
             {
-                // Keep progress visible even when the dock is folded.
-                double left = r.Right - shortcut.Width - 18;
-                double frac = Limit((double)c.step / Math.Max(1, c.total), 0, 1);
-                g.DrawRoundedRectangle(B("#DFE9F6"), null, new Rect(left, y+34, shortcut.Width, 2.5), 1.25, 1.25);
-                g.DrawRoundedRectangle(B("#286AE9"), null, new Rect(left, y+34, shortcut.Width*frac, 2.5), 1.25, 1.25);
+                var key = new Rect(end-shortcut.Width-18, y+16, shortcut.Width+18, 25);
+                g.DrawRoundedRectangle(B(EdgeColor), null, new Rect(key.X,key.Y+2,key.Width,key.Height),7,7);
+                g.DrawRoundedRectangle(B(Well), P(EdgeColor,1), key,7,7);
+                end -= 9;
             }
-            else
-                g.DrawRoundedRectangle(B("#F1F5FB"), P("#D9E3EF", .8),
-                                       new Rect(r.Right - shortcut.Width - 32, y + 14, shortcut.Width + 14, 21),
-                                       6, 6);
-            g.DrawText(shortcut, new Point(r.Right - shortcut.Width - (c.keys.Length > 0 ? 25 : 18),
-                                           y + 24.5 - shortcut.Height / 2));
+            g.DrawText(shortcut, new Point(end - shortcut.Width, y + 29 - shortcut.Height/2));
         }
-        g.DrawText(body, new Point(x + 18, y + 42));
+        g.DrawText(body, new Point(x + 20, y + 51));
         g.Pop();
         g.Pop();
         g.Pop();
     }
 
-    static void DrawPaper(DrawingContext g, Rect r)
+    void DrawPaper(DrawingContext g, Rect r)
     {
-        for (int i = 12; i >= 1; i--)
+        for (int i = 14; i >= 1; i--)
         {
-            double a = i * 1.4;
-            g.DrawRoundedRectangle(B(i > 8   ? "#01102446"
-                                     : i > 4 ? "#03102446"
-                                             : "#06102446"),
-                                   null, new Rect(r.X - a, r.Y - a + 4, r.Width + a * 2, r.Height + a * 2),
-                                   16 + a, 16 + a);
+            double a = i * .92;
+            g.DrawRoundedRectangle(B(i > 9 ? "#01111114" : i > 4 ? "#02111114" : "#03111114"),
+                null, new Rect(r.X-a, r.Y-a+4, r.Width+a*2, r.Height+a*2), 21+a, 21+a);
         }
-        g.DrawRoundedRectangle(paper, P("#E4EBF5", .9), r, 16, 16);
+        g.DrawRoundedRectangle(paper, P(EdgeColor,1), r, 21, 21);
     }
+
     static void DrawMark(DrawingContext g, Mark m)
     {
         if (m.shape == "circle")
@@ -500,7 +513,7 @@ partial class Guide
         foreach (var m in marks)
             DrawMark(g, m);
         if (!area.IsEmpty)
-            g.DrawRoundedRectangle(B("#113675FF"), line, area, 8, 8);
+            g.DrawRoundedRectangle(B("#11426591"), line, area, 8, 8);
         if (dragging && !physical)
         {
             if (drawing.Length > 0)
@@ -509,27 +522,13 @@ partial class Guide
                 g.DrawLine(fine, from, tip);
             g.DrawEllipse(activeBlue, rim, from, 3.5, 3.5);
         }
-        var radius = down ? 14.5 : native ? 16.5 : 18.5;
-        if (phase == "moving" && !native && !down)
-        {
-            // A short tapered tail indicates direction without covering the destination.
-            var end = tip;
-            for (int i = 0; i < trailCount; i++)
-            {
-                var prev = trail[(trailIndex + trail.Length - 1 - i) % trail.Length];
-                var delta = prev - end;
-                if (delta.Length > 110) break;
-                g.DrawLine(trailPens[i], end, prev);
-                end = prev;
-            }
-        }
-        g.DrawEllipse(B("#182568F8"), null, tip, radius + 4, radius + 4);
+        var radius = down ? 12 : native ? 15 : 16;
         g.DrawEllipse(focusBrush, rim, tip, radius + 1, radius + 1);
         g.DrawEllipse(null, right ? ringReverse : ringEdge, tip, radius, radius);
-        if (ring >= 0)
+        if (ring >= 0 && !lessMotion)
         {
             g.PushOpacity(Math.Max(0, 1 - ring));
-            double wave = 9 + ring * 27;
+            double wave = 8 + ring * 21;
             g.DrawEllipse(null, right ? ringReverse : line, tip, wave, wave);
             g.Pop();
         }
@@ -541,9 +540,9 @@ partial class Guide
             if (down)
                 g.PushTransform(new ScaleTransform(.86, .86));
             g.PushTransform(new TranslateTransform(1.4, 2));
-            g.DrawGeometry(B("#40142B51"), P("#21142B51", 3), arrow);
+            g.DrawGeometry(B("#30111215"), P("#15111215", 3), arrow);
             g.Pop();
-            g.DrawGeometry(white, edge, arrow);
+            g.DrawGeometry(brushPointer, edge, arrow);
             if (down)
                 g.Pop();
             g.Pop();

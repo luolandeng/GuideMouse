@@ -12,12 +12,10 @@ using ShapePath = System.Windows.Shapes.Path;
 
 partial class Guide
 {
-    static readonly Brush activeBlue = B("#3B71F3"), inactive = B("#B3C4DC"), white = B("#FAFCFF"),
-                          calm = B("#C2D2E7"), live = B("#82E8CB"), gold = B("#FFCE8B");
     TextBlock kind, hint, pauseText, pauseLabel, stopLabel;
     Button pauseButton, tempo, teach, fastButton, replayButton, sendButton, foldButton;
     TextBox entry;
-    Border track, rail, field, progress;
+    Border track, field;
     Ellipse knob, dot;
     ShapePath glyph, foldGlyph;
     Grid root, lower;
@@ -42,7 +40,7 @@ partial class Guide
         kind = Part<TextBlock>("Kind");
         hint = Part<TextBlock>("Hint");
         entry = Part<TextBox>("Entry");
-        entry.ToolTip = "回车提交，Esc 取消。可输入「高速」「大字」「上一步」「逐步」或「连续」。";
+        entry.ToolTip = "回车提交，Esc 取消。可输入「高速」「大字」「上一步」「逐步」「深色」或「减少动效」。";
         field = Part<Border>("Field");
         sendButton = Part<Button>("Send");
         dot = Part<Ellipse>("Dot");
@@ -59,8 +57,14 @@ partial class Guide
         replayButton = Part<Button>("Repeat");
         track = Part<Border>("ToggleTrack");
         knob = Part<Ellipse>("ToggleDot");
-        rail = Part<Border>("Rail");
-        progress = Part<Border>("Progress");
+        Part<Button>("Theme").Click += delegate { ChangeAppearance(!night); };
+        Part<Button>("Theme").PreviewMouseRightButtonDown += (s,e) =>
+        {
+            e.Handled = true;
+            ChangeAppearance(null);
+        };
+        ApplyAppearance();
+        bar.PreviewKeyDown += PanelKey;
         root = Part<Grid>("Root");
         lower = Part<Grid>("Lower");
         Part<Button>("SelectApp").Click += delegate
@@ -148,11 +152,15 @@ partial class Guide
         {
             bool empty = entry.Text.Length == 0;
             hint.Visibility = empty ? Visibility.Visible : Visibility.Hidden;
-            sendButton.Background = empty ? B("#2D405A") : activeBlue;
+            PaintSend();
         };
         entry.GotKeyboardFocus += delegate
         {
             Edit();
+        };
+        entry.LostKeyboardFocus += delegate
+        {
+            if (locked && !ending && keyboardPanel) RefreshPanel();
         };
         entry.PreviewMouseLeftButtonDown += delegate
         {
@@ -210,7 +218,7 @@ partial class Guide
     }
     void RestoreFromDock()
     {
-        if (!locked || bar == null || stopped || ending || editing || waitingFor != IntPtr.Zero || Held(1) ||
+        if (!locked || bar == null || stopped || ending || editing || keyboardPanel || waitingFor != IntPtr.Zero || Held(1) ||
             Held(2))
             return;
         if (sessionClock.ElapsedMilliseconds - lastDockTouch > 700)
@@ -226,8 +234,9 @@ partial class Guide
         if (!locked)
             return;
         editing = false;
-        if (Keyboard.FocusedElement == entry)
+        if (keyboardPanel || Keyboard.FocusedElement == entry)
             Keyboard.ClearFocus();
+        if (keyboardPanel) TabStops(false);
         if (GetForegroundWindow() == H(bar) && returnWindow != IntPtr.Zero && IsWindow(returnWindow))
             SetForegroundWindow(returnWindow);
     }
@@ -289,53 +298,53 @@ partial class Guide
             return;
         if (notify != null)
             notify.Stop();
-        teach.Foreground = fast ? inactive : white;
-        teach.Background = fast ? Brushes.Transparent : activeBlue;
-        fastButton.Foreground = fast ? white : inactive;
-        fastButton.Background = fast ? activeBlue : Brushes.Transparent;
+        var selected = B(night ? "#57575B" : "#FFFFFF");
+        teach.Foreground = B(fast ? Muted : Ink);
+        teach.Background = fast ? Brushes.Transparent : selected;
+        fastButton.Foreground = B(fast ? Ink : Muted);
+        fastButton.Background = fast ? selected : Brushes.Transparent;
         tempo.Content = speed.ToString("0.#", CultureInfo.InvariantCulture) + "×";
         pauseText.Text = paused ? (confirming ? "执行" : "继续") : deferPause ? "待停" : "暂停";
-        pauseLabel.Text = pauseKey.StartsWith("Ctrl") ? "F8*" : pauseKey;
-        stopLabel.Text = stopKey.StartsWith("Ctrl") ? "F9*" : stopKey;
-        pauseLabel.Visibility = string.IsNullOrEmpty(pauseKey) ? Visibility.Collapsed : Visibility.Visible;
+        KeyBadge("PauseCap", pauseLabel, pauseKey);
+        KeyBadge("StopCap", stopLabel, stopKey);
+        glyph.Visibility = pauseKey.Length > 3 ? Visibility.Collapsed : Visibility.Visible;
+        Part<Border>("StopMark").Visibility = stopKey.Length > 3 ? Visibility.Collapsed : Visibility.Visible;
         glyph.Data = Geometry.Parse(paused ? "M0,0 L12,7 0,14 Z" : "M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z");
-        pauseButton.Background = paused ? B("#98F0D4") : B("#D9EBFF");
-        pauseButton.ToolTip = (paused ? "继续当前步骤 " : "保留进度并暂停 ") + pauseKey;
+        pauseButton.Background = B(Accent);
+        pauseButton.Foreground = B(OnAccent);
+        Part<Border>("PauseCap").BorderBrush = B(night ? "#680C2550" : "#85FFFFFF");
+        pauseButton.ToolTip = (paused ? (confirming ? "执行这一步 " : "继续当前步骤 ") : "暂停并保留进度 ") + pauseKey;
         Part<Button>("Stop").ToolTip = "结束教学并关闭面板 " + stopKey;
-        dot.Fill = paused ? gold : shared ? B("#FFB673") : live;
-        kind.Text = (shared ? "系统鼠标" : "独立指针") + (paused ? "  ·  已暂停"
-                                                          : totalSteps > 0 && currentStep > 0
-                                                              ? "  ·  " + currentStep + "/" + totalSteps
-                                                              : "");
-        kind.Foreground = paused || shared ? gold : calm;
+        dot.Fill = B(shared ? Signal : Muted);
+        string modeName = shared ? "系统鼠标" : "独立指针";
+        string counter = totalSteps > 0 && currentStep > 0 && totalSteps < 100 ? "  " + currentStep + "/" + totalSteps : "";
+        kind.Text = modeName + (paused ? " · 暂停" : counter);
+        kind.Foreground = B(shared ? Signal : Muted);
+        LabelControls();
+        PaintOrbit();
         replayButton.IsEnabled = history.Count > 0;
-        track.Background = manual ? activeBlue : B("#536580");
+        track.Background = B(manual ? Accent : (night ? "#757579" : "#808085"));
+        knob.Fill = B(manual ? OnAccent : "#FFFFFF");
         knob.HorizontalAlignment = manual ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        field.BorderBrush = editing ? B("#89B8FA") : B("#39495F");
-        hint.Foreground = editing ? B("#C4D7F2") : B("#A4B8D5");
-        string message = shared ? "可输入「慢一点」或问题，点这里先暂停" : "输入问题或指令，例如「慢一点」";
+        field.BorderBrush = B(entry.IsKeyboardFocused || editing && !keyboardPanel ? Accent : Well);
+        hint.Foreground = B(Muted);
+        string message = shared ? "点击这里暂停，随时提问" : "提个问题，或输入「慢一点」";
         if (phase == "observing")
-            message = "正在看页面变化，等待期间不会再次点击";
-        if (standalone)
-            message = "输入「慢一点」「大字」或「逐步」";
+            message = "正在等待页面更新，不会重复点击";
         if (deferPause)
             message = "已请求暂停，松开按键后停下";
         if (paused && pauseReason == "takeover")
-            message = "你已接管鼠标，点继续后会重新定位。";
+            message = "鼠标已交给你，继续后重新定位";
         else if (paused)
-            message = confirming ? "看清了吗？按执行再做这一步" : "已暂停，继续时会接着刚才的动作";
+            message = confirming ? "准备好后，点「执行」" : "已暂停，可以提问或回看";
         if (reviewIndex >= 0)
             message = "正在回看讲解，再点回看可翻到前一步";
         if (answer != null)
             message = confirming ? "已收到回答，按执行完成这一步" : "已收到回答，按继续返回演示";
-        if (editing)
+        if (editing && entry.IsKeyboardFocused)
             message = "回车提交，Esc 取消输入";
         hint.Text = message;
         hint.ToolTip = message;
-        rail.Visibility = totalSteps > 0 && currentStep > 0 ? Visibility.Visible : Visibility.Collapsed;
-        progress.Width =
-            688 * Math.Max(0, Math.Min(1, (currentStep - (phase == "idle" || phase == "done" ? 0 : .44)) /
-                                              Math.Max(1.0, totalSteps)));
     }
     void Flash(string text)
     {
@@ -352,7 +361,7 @@ partial class Guide
         }
         hint.Text = text;
         hint.ToolTip = text;
-        hint.Foreground = B("#BADDFF");
+        hint.Foreground = B(Accent);
         notify.Stop();
         notify.Start();
     }
@@ -415,7 +424,14 @@ partial class Guide
             ResizeDock(true);
             return;
         }
-        if (k == "大字" || k == "大字号")
+        if (k == "浅色" || k == "深色" || k == "跟随系统")
+            ChangeAppearance(k == "跟随系统" ? (bool?)null : k == "深色");
+        else if (k == "减少动效" || k == "恢复动效" || k == "系统动效")
+        {
+            motionOverride = k == "系统动效" ? (bool?)null : k == "减少动效";
+            ApplyAppearance();
+        }
+        else if (k == "大字" || k == "大字号")
         {
             fontSize = "large";
             InvalidateVisual();
@@ -442,11 +458,6 @@ partial class Guide
             ChangeSpeed(double.Parse(k.TrimEnd('×', 'x', '倍'), CultureInfo.InvariantCulture));
         else
         {
-            if (standalone)
-            {
-                Flash("练习版支持回看、暂停、逐步和调速");
-                return;
-            }
             feedback = cmd;
             if (notes.Count == 16)
                 notes.RemoveAt(0);
@@ -457,7 +468,7 @@ partial class Guide
             return;
         }
         RefreshPanel();
-        Flash(paused ? "已调整。按继续返回演示。" : "已调整");
+        Flash(paused ? "已调整，点「执行」或「继续」返回。" : "已调整");
     }
 
     void Review(int offset)
@@ -511,7 +522,9 @@ partial class Guide
         if (message == 0x312)
         {
             handled = true;
-            if ((int)w == 9)
+            if ((int)w == 10 && panelHotkey)
+                EnterPanel();
+            else if ((int)w == 9)
                 Stop("用户按下停止键");
             else if ((int)w == 8)
                 SetPaused(!(paused || deferPause), "user");
@@ -546,15 +559,26 @@ partial class Guide
 
     void ResizeDock(bool folded)
     {
-        if (folded && editing)
+        if (folded && (editing || keyboardPanel))
             LeavePanel();
         double bottom = bar.Top + bar.Height;
+        double centerX = bar.Left + bar.Width / 2;
         compact = folded;
+        var columns = Part<Grid>("Deck").ColumnDefinitions;
+        columns[1].Width = new GridLength(folded ? 0 : 170);
+        columns[2].Width = new GridLength(folded ? 0 : 69);
+        columns[3].Width = new GridLength(folded ? 0 : 19);
+        foreach (string id in new[] {"Modes","Tempo","Separator"})
+            Part<FrameworkElement>(id).Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+        root.Width = folded ? 518 : 776;
+        dockScale = Math.Min(1, (wide - 4) / root.Width);
+        bar.Width = root.Width * dockScale;
+        bar.Left = centerX - bar.Width / 2;
         root.Height = folded ? SmallHeight : FullHeight;
         bar.Height = root.Height * dockScale;
         lower.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
         foldGlyph.Data = Geometry.Parse(folded ? "M1,9 L7,3 13,9" : "M1,3 L7,9 13,3");
-        foldButton.ToolTip = folded ? "展开输入栏" : "收起输入栏";
+        foldButton.ToolTip = folded ? "展开控制台" : "收起控制台";
         if (bar.Top > tall / 2)
             bar.Top = bottom - bar.Height;
         ClampDock();
@@ -574,7 +598,7 @@ partial class Guide
     }
     void Avoid(Rect path)
     {
-        if (editing)
+        if (editing || keyboardPanel)
             return;
         if (displaced && !new Rect(dockHome, new Size(bar.Width, bar.Height)).IntersectsWith(path))
         {
@@ -604,6 +628,7 @@ partial class Guide
     }
     void BeginIdleWatch()
     {
+        int themeTick = 0;
         watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         watch.Tick += delegate
         {
@@ -616,6 +641,15 @@ partial class Guide
             }
             RestoreFromDock();
             CheckNativeHint();
+            if (++themeTick == 8)
+            {
+                themeTick = 0;
+                if (night != (nightOverride ?? WindowsDark()) || lessMotion != (motionOverride ?? WindowsReduceMotion))
+                {
+                    ApplyAppearance();
+                    RefreshPanel();
+                }
+            }
             if ((!busy || paused) && !editing && (visible || answer != null || reviewIndex >= 0))
             {
                 bool other = AwayFromLesson();
@@ -638,6 +672,7 @@ partial class Guide
     }
     void ResetPanel()
     {
+        keyboardPanel = panelHotkey = false;
         displaced = hiddenBySwitch = positionedByUser = false;
     }
 }

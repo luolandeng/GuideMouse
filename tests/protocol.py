@@ -80,6 +80,12 @@ async def run():
             await call("demonstrate", True, steps=[dict(op="scroll", ticks=0, **point)])
             await call("demonstrate", True, steps=[dict(op="click", ticks=2, **point)])
             await call("set_mode", True)
+            await call("set_mode", True, appearance="invalid")
+            s = await call("set_mode", appearance="dark", motion="reduced")
+            assert s["appearance"] == "dark" and s["reduced_motion"]
+            s = await call("set_mode", appearance="light")
+            assert s["appearance"] == "light" and s["reduced_motion"]
+            await call("set_mode", appearance="system", motion="system")
             await call("find_text", True, text="窗口", x=50, y=50, x2=40, y2=100)
             passed("invalid mode, duplicate start, bounds, shape and schema rejection")
 

@@ -5,21 +5,28 @@
   host.style.cssText = "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646";
   const ui = host.attachShadow({mode:"open"});
   ui.innerHTML = `<style>
-    *{box-sizing:border-box;font:15px/1.5 system-ui,sans-serif}
+    :host{--paper:#fafafb;--ink:#1d1d1f;--line:#dadadd;--action:#235eab;--on-action:white;--stop:#c23b32}
+    @media(prefers-color-scheme:dark){
+      :host{--paper:#242426;--ink:#f5f5f7;--line:#515154;--action:#a2c5f2;--on-action:#142842;--stop:#ff8f86}
+    }
+    *{box-sizing:border-box;font:16px/1.55 system-ui,"Microsoft YaHei UI",sans-serif}
     [hidden]{display:none!important}
     i,aside,nav{position:absolute;left:0;top:0}
-    i{width:35px;height:35px;border-radius:50%;border:2px solid #347afa;background:#3386ff22;box-shadow:0 0 0 4px #569cff18}
-    svg{position:absolute;left:14px;top:14px;filter:drop-shadow(1px 2px 2px #10254844)}
-    nav,aside{border-radius:16px;box-shadow:0 10px 30px #081c412b}
-    aside{width:max-content;max-width:min(320px,92vw);padding:13px 17px;background:#fff;color:#12213b;overflow-wrap:anywhere;border:1px solid #dae4f1}
-    strong{display:block;color:#215dca;font-size:12px;font-weight:700;margin-bottom:4px}
-    nav{display:flex;gap:8px;align-items:center;top:auto;bottom:14px;left:50%;transform:translateX(-50%);color:white;background:#101c30;padding:9px 12px;pointer-events:auto;white-space:nowrap}
-    b{font-weight:600;font-size:13px;margin-right:6px}
-    button{border:none;background:#dfecff;color:#15334f;cursor:pointer;border-radius:9px;padding:5px 12px}
-    button+button{background:#432737;color:#ffb6c4}
+    i{width:34px;height:34px;border-radius:50%;border:1.5px solid #386ba4cc;background:#537fb60e}
+    svg{position:absolute;left:14px;top:14px;filter:drop-shadow(0 1px 1px #11111452)}
+    nav,aside{color:var(--ink);background:var(--paper);border:1px solid var(--line);box-shadow:0 5px 18px #11111424}
+    aside{border-radius:20px;width:max-content;max-width:min(350px,94vw);padding:14px 19px;overflow-wrap:anywhere;text-wrap:pretty}
+    strong{display:block;font-size:14px;font-weight:600;margin-bottom:5px}
+    nav{display:flex;gap:8px;align-items:center;top:auto;bottom:14px;left:50%;transform:translateX(-50%);padding:8px 11px;pointer-events:auto;white-space:nowrap;border-radius:29px}
+    b{font-weight:600;font-size:15px;margin:0 9px}
+    button{border:0;background:var(--action);color:var(--on-action);cursor:pointer;font-weight:600;font-size:14px;border-radius:20px;min-height:38px;min-width:86px;padding:6px 13px}
+    button+button{background:transparent;color:var(--ink);min-width:0}
+    button+button::before{content:"";display:inline-block;width:10px;height:10px;background:var(--stop);margin-right:8px;border-radius:2px}
+    button:hover{box-shadow:inset 0 0 0 1px currentColor}
+    button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
     @media(max-width:400px){b{display:none}}
-  </style><i><svg width="26" height="29" viewBox="0 0 26 29"><path d="M2 2 L24 16 L14 18 L8 26 Z" fill="white" stroke="#112744" stroke-width="2" stroke-linejoin="round"/></svg></i>
-  <aside><strong></strong><span></span></aside><nav><b>GuideMouse</b><button>Pause</button><button>Stop</button></nav>`;
+  </style><i><svg width="26" height="29" viewBox="0 0 26 29"><path d="M2 2 L24 16 L14 18 L8 26 Z" fill="#232325" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg></i>
+  <aside role="status" aria-atomic="true"><strong></strong><span></span></aside><nav aria-label="GuideMouse"><b>GuideMouse</b><button>Pause</button><button>Stop</button></nav>`;
   const [pause, stop] = ui.querySelectorAll("button");
   const pointer = ui.querySelector("i"), bubble = ui.querySelector("aside");
   let paused=false, current=null, pos=[40,40], runId=0;
@@ -46,6 +53,7 @@
          ![s.x,s.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1)) throw TypeError("Expected {x,y,text} with unit coordinates");
       return {x:s.x,y:s.y,text:s.text};
     });
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.documentElement.append(host);
     paused=false;
     pause.textContent="Pause";
@@ -57,7 +65,7 @@
         if(job!==current) return;
         if(!paused) elapsed+=Math.max(0,Math.min(65,now-last));
         last=now;
-        const s=plan[job.done], t=Math.min(1,elapsed/450), u=t*t*(3-2*t);
+        const s=plan[job.done], t=reduced?1:Math.min(1,elapsed/450), u=t*t*(3-2*t);
         pos=[start[0]*(1-u)+innerWidth*s.x*u,start[1]*(1-u)+innerHeight*s.y*u];
         pointer.style.transform="translate("+(pos[0]-17)+"px,"+(pos[1]-17)+"px)";
         if(t===1){
@@ -67,11 +75,11 @@
             bubble.hidden=false;
           }
           const x=Math.max(6,Math.min(pos[0]-32,innerWidth-bubble.offsetWidth-6));
-          let y=pos[1]-bubble.offsetHeight-26;
-          if(y<6) y=pos[1]+32;
+          let y=pos[1]-bubble.offsetHeight-36;
+          if(y<6) y=pos[1]+46;
           bubble.style.transform="translate("+x+"px,"+Math.max(6,Math.min(y,innerHeight-bubble.offsetHeight-86))+"px)";
         }
-        if(elapsed>450+Math.min(5500,1050+s.text.length*42)){
+        if(elapsed>(reduced?0:450)+Math.min(5500,1050+s.text.length*42)){
           job.done++;
           if(job.done===plan.length) return finish("completed");
           start=pos;elapsed=0;bubble.hidden=true;

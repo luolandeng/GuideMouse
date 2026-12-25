@@ -59,6 +59,8 @@ Seconds = Annotated[float, Field(ge=0, le=30, allow_inf_nan=False)]
 Pixel = Annotated[int, Field(ge=0, le=65534, strict=True)]
 Speed = Literal[0.5, 1, 1.5, 2]
 Mode = Literal["teach", "fast"]
+Appearance = Literal["system", "light", "dark"]
+Motion = Literal["system", "standard", "reduced"]
 Caption = Literal["small", "normal", "large"]
 Ticks = Annotated[int, Field(ge=-8, le=8, strict=True)]
 Pointer = Literal["virtual", "shared"]
@@ -75,6 +77,8 @@ def start(
     manual: bool = False,
     compact: bool = False,
     font: Caption = "normal",
+    appearance: Appearance = "system",
+    motion: Motion = "system",
 ) -> dict:
     """Open a local teaching dock. Only shared may move/click/type for real. manual waits before each step. Stop before starting again."""
     return request("start", **locals())
@@ -360,11 +364,13 @@ def set_mode(
     manual: bool | None = None,
     compact: bool | None = None,
     font: Caption | None = None,
+    appearance: Appearance | None = None,
+    motion: Motion | None = None,
 ) -> dict:
-    """Set pace, step confirmation or collapsed dock live. Never changes system-input permissions."""
+    """Change timing, confirmation, dock, color scheme or motion live. Never changes system-input permissions."""
     opts = {k: v for k, v in locals().items() if v is not None}
     if not opts:
-        raise ValueError("Choose mode, speed, manual, font or compact.")
+        raise ValueError("Choose mode, speed, manual, font, compact, appearance or motion.")
     return request("mode", **opts)
 
 
@@ -467,6 +473,9 @@ if LITE:
             "manual",
             "compact",
             "font",
+            "appearance",
+            "reduced_motion",
+            "panel_key",
             "width",
             "height",
             "pause_key",
@@ -494,9 +503,19 @@ if LITE:
         manual: bool = False,
         compact: bool = False,
         observe: bool = False,
+        appearance: Appearance = "system",
+        motion: Motion = "system",
     ):
         """Open dock. Virtual illustrates only. Shared sends real input. observe returns an initial full screenshot instead of state."""
-        s = await start(pointer=pointer, mode=mode, speed=speed, manual=manual, compact=compact)
+        s = await start(
+            pointer=pointer,
+            mode=mode,
+            speed=speed,
+            manual=manual,
+            compact=compact,
+            appearance=appearance,
+            motion=motion,
+        )
         if not observe:
             return brief(s)
         try:
@@ -529,6 +548,8 @@ if LITE:
         manual: bool | None = None,
         compact: bool | None = None,
         font: Caption | None = None,
+        appearance: Appearance | None = None,
+        motion: Motion | None = None,
     ):
         """Live dock controls. Use text for answer, mode for pace/appearance. Resume only at user request."""
         if action == "answer":
@@ -536,7 +557,7 @@ if LITE:
                 raise ValueError("Missing answer text.")
             return brief(await answer(text))
         if action == "mode":
-            return brief(await set_mode(mode, speed, manual, compact, font))
+            return brief(await set_mode(mode, speed, manual, compact, font, appearance, motion))
         return brief(
             await {
                 "status": status,

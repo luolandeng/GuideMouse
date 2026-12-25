@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -13,7 +12,7 @@ using System.Windows.Shapes;
 
 partial class Guide
 {
-    bool standalone, practicing, chosen;
+    bool practicing, chosen;
     IntPtr passiveOwner;
     Window lesson;
     Canvas board, snap;
@@ -341,20 +340,15 @@ partial class Guide
             if (!practicing && current != null)
                 CommitCircle();
         };
-        startButton.Click += async delegate
+        startButton.Click += delegate
         {
             if (practicing)
             {
                 Stop("演示已停止");
                 return;
             }
-            if (!standalone)
-            {
-                Wipe();
-                SelectCircle();
-                return;
-            }
-            await LocalLesson(false);
+            Wipe();
+            SelectCircle();
         };
         lesson.Activated += delegate
         {
@@ -370,17 +364,10 @@ partial class Guide
             if (practicing)
                 Stop("已关闭练习");
             lesson = null;
-            if (standalone)
-                Exit();
         };
-        if (!standalone)
-        {
-            lesson.ShowActivated = false;
-            lesson.Topmost = true;
-        }
+        lesson.ShowActivated = false;
+        lesson.Topmost = true;
         lesson.Show();
-        if (standalone)
-            lesson.Activate();
         lesson.UpdateLayout();
         Wipe();
     }
@@ -478,11 +465,6 @@ partial class Guide
         finally
         {
             practicing = false;
-            if (standalone && lesson != null)
-            {
-                lesson.Topmost = false;
-                SetWindowPos(H(lesson), new IntPtr(-2), 0, 0, 0, 0, 0x13);
-            }
             passiveOwner = IntPtr.Zero;
             if (current != null && board != null)
             {
@@ -490,46 +472,7 @@ partial class Guide
                 current = null;
             }
             if (startButton != null)
-                startButton.Content = standalone ? "重新演示" : "自己试一试";
-        }
-    }
-    async Task LocalLesson(bool test)
-    {
-        if (busy)
-            return;
-        var original = Pos();
-        try
-        {
-            Start(new Request { op = "start", pointer = "virtual", speed = 1 });
-            busy = true;
-            await Practice();
-            if (test)
-                File.WriteAllText("test-result.txt",
-                                  "PASS: 134 / 67, cursor delta " + (Pos() - original).Length);
-        }
-        catch (Exception ex)
-        {
-            if (note != null)
-                note.Text = ex.Message;
-            if (test)
-                File.WriteAllText("test-result.txt", ex.ToString());
-        }
-        finally
-        {
-            busy = false;
-            End();
-            if (test)
-                Exit();
-        }
-    }
-    async void ShowPractice(string[] args)
-    {
-        standalone = true;
-        MakeLesson();
-        if (args.Contains("--test"))
-        {
-            await Task.Delay(340);
-            await LocalLesson(true);
+                startButton.Content = "自己试一试";
         }
     }
 }

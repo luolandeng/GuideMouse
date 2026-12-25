@@ -3,17 +3,14 @@
         Title="GuideMouse · 教学控制台" Width="776" Height="156"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ShowActivated="False"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
-        FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#F8FAFF"
+        FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
     <Window.Resources>
-        <SolidColorBrush x:Key="quiet" Color="#A7B6CC"/>
-        <SolidColorBrush x:Key="ink" Color="#F5F9FF"/>
         <Style TargetType="ToolTip">
-            <Setter Property="Background" Value="#101B2B"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="10,6"/>
-            <Setter Property="BorderBrush" Value="#394960"/>
+            <Setter Property="Background" Value="#242426"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Placement" Value="Top"/>
         </Style>
         <Style TargetType="Path">
@@ -21,36 +18,33 @@
             <Setter Property="StrokeStartLineCap" Value="Round"/>
             <Setter Property="StrokeEndLineCap" Value="Round"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="StrokeThickness" Value="1.65"/>
+            <Setter Property="StrokeThickness" Value="1.7"/>
+            <Setter Property="Stroke" Value="{Binding Foreground,RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
         </Style>
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="#CDD8EB"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="ToolTipService.InitialShowDelay" Value="550"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="3,0"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="400"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border CornerRadius="9" Background="{TemplateBinding Background}" />
-                            <Border CornerRadius="9" x:Name="hover" Opacity="0" Background="White"/>
-                            <ContentPresenter x:Name="inside" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                            <Border CornerRadius="18" Background="{TemplateBinding Background}"/>
+                            <Border x:Name="Hover" CornerRadius="18" Opacity="0" Background="{DynamicResource Hover}"/>
+                            <Border x:Name="Focus" CornerRadius="19" BorderBrush="{DynamicResource Accent}" Margin="-2" BorderThickness="2" Visibility="Hidden"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="hover" Property="Opacity" Value=".095"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="hover" Property="Opacity" Value=".17"/>
-                                <Setter TargetName="inside" Property="Opacity" Value=".77"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value=".48"/>
-                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value=".055"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value=".10"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Visibility" Value="Visible"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".48"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -58,125 +52,114 @@
         </Style>
     </Window.Resources>
     <Viewbox Stretch="Uniform">
-        <Grid Width="776" Name="Root" Height="156">
-            <Border Margin="18,15,18,21" CornerRadius="21" Background="#E6111826">
-                <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="6" Color="#020C1A" Opacity=".35" RenderingBias="Performance"/></Border.Effect>
+        <Grid Width="776" Name="Root" Height="156" KeyboardNavigation.TabNavigation="Cycle">
+            <Border Margin="18,15,18,21" CornerRadius="28" Background="{DynamicResource Surface}">
+                <Border.Effect><DropShadowEffect BlurRadius="23" ShadowDepth="5" Direction="270" Color="#101014" Opacity=".16" RenderingBias="Performance"/></Border.Effect>
             </Border>
-            <Border Margin="18,15,18,21" Padding="15,12,15,11" CornerRadius="21" BorderThickness="1" BorderBrush="#465E79">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint=".6,1">
-                        <GradientStop Offset="0" Color="#FA182940"/>
-                        <GradientStop Offset=".45" Color="#FA101C30"/>
-                        <GradientStop Offset="1" Color="#FC0D1727"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Margin="18,15,18,21" Padding="15,10,15,10" Background="{DynamicResource Surface}" CornerRadius="28"
+                    BorderBrush="{DynamicResource Rim}" BorderThickness="1">
+                <Grid Name="Deck">
+                    <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="174"/><ColumnDefinition Width="171"/><ColumnDefinition Width="69"/>
-                        <ColumnDefinition Width="22"/><ColumnDefinition Width="118"/><ColumnDefinition Width="110"/><ColumnDefinition/>
+                        <ColumnDefinition Width="166"/><ColumnDefinition Width="170"/><ColumnDefinition Width="69"/>
+                        <ColumnDefinition Width="19"/><ColumnDefinition Width="116"/><ColumnDefinition Width="119"/><ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Name="Grip" Orientation="Horizontal" Background="Transparent" Cursor="SizeAll" ToolTip="拖动面板">
-                        <Border CornerRadius="11" Height="38" Width="38">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint=".75,1">
-                                    <GradientStop Color="#83E0FF" Offset="0"/>
-                                    <GradientStop Color="#528BFF" Offset=".5"/>
-                                    <GradientStop Color="#4058F3" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Canvas Width="38" Height="38">
-                                <Path Data="M9,8.5 Q8.5,7 10.5,7.8 L30,18.1 Q32,19.2 29.4,19.9 L20,22.3 15.7,30.1 Q14.7,31.9 14.1,29.5Z" Fill="#FFFFFF"/>
-                                <Path Data="M10,9 L20,22.3 15.2,30 Z" Fill="#CDE7FF"/>
-                            </Canvas>
-                        </Border>
-                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="GuideMouse" FontSize="16" FontFamily="Segoe UI" FontWeight="SemiBold" LineHeight="20"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                <Ellipse Name="Dot" Height="6" Width="6" Fill="#64E4C4" VerticalAlignment="Center"/>
-                                <TextBlock Name="Kind" Foreground="#BDD0E7" Margin="6,0,0,0" FontSize="11.5">独立指针</TextBlock>
+                    <StackPanel Name="Grip" Orientation="Horizontal" Background="Transparent" Cursor="SizeAll" ToolTip="拖动控制台">
+                        <Grid Width="42" Height="42" Margin="1,0,0,0">
+                            <Ellipse Margin="1.5" Fill="{DynamicResource Well}" Stroke="{DynamicResource Well}" StrokeThickness="3"/>
+                            <Path Name="Orbit" Stroke="{DynamicResource Accent}" StrokeThickness="3.2" VerticalAlignment="Top"/>
+                            <Path Name="Logo" HorizontalAlignment="Center" Stroke="{DynamicResource Ink}" Fill="{DynamicResource Ink}"
+                                  Data="M1 1 Q0 -1 3 0 L19 10 Q21 11 19 12 L11 13 L6 20 Q5 21 4 19 Z" StrokeThickness="1" Margin="3,2,0,0"/>
+                        </Grid>
+                        <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Name="Wordmark" Text="GuideMouse" FontSize="16" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,1,0,1">
+                                <Ellipse Name="Dot" Height="7" Width="7" VerticalAlignment="Center"/>
+                                <TextBlock Name="Kind" Margin="5,0,0,0" FontSize="12.5" Text="独立指针"/>
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
-                    <Border Grid.Column="1" Height="40" Background="#92070E1C" CornerRadius="12" Padding="3">
+                    <Border Name="Modes" Grid.Column="1" Height="42" Background="{DynamicResource Well}" CornerRadius="21" Padding="4">
                         <UniformGrid Columns="2">
-                            <Button Name="Teach" ToolTip="按讲解长度停留，适合跟着学" AutomationProperties.Name="教学模式">
+                            <Button Name="Teach" Height="34" ToolTip="教学 · 留出阅读时间" AutomationProperties.Name="教学模式">
                                 <StackPanel Orientation="Horizontal">
-                                    <Path Stroke="{Binding Foreground,ElementName=Teach}" Data="M1,6 L10,2 19,6 10,10 Z M4.8,8.4 V12.6 Q10,16.2 15.2,12.6 V8.4 M19,6 V11"/>
-                                    <TextBlock Margin="6,0,0,0" FontWeight="Medium">教学</TextBlock>
+                                    <Path Data="M1,6 L10,2 19,6 10,10 Z M4.8,8.4 V12.6 Q10,16.2 15.2,12.6 V8.4 M19,6 V11"/>
+                                    <TextBlock Margin="6,0,0,0">教学</TextBlock>
                                 </StackPanel>
                             </Button>
-                            <Button Name="Fast" ToolTip="加快动作，缩短自动讲解停留时间" AutomationProperties.Name="高速模式">
+                            <Button Name="Fast" Height="34" ToolTip="高速 · 缩短移动和停留时间" AutomationProperties.Name="高速模式">
                                 <StackPanel Orientation="Horizontal">
-                                    <Path Stroke="{Binding Foreground,ElementName=Fast}" StrokeThickness="2" Data="M1,2 L7,8 1,14 M9,2 L15,8 9,14"/>
-                                    <TextBlock Margin="7,0,0,0" FontWeight="Medium">高速</TextBlock>
+                                    <Path Data="M2,1 8.5,7.5 2,14 M10,1 16.5,7.5 10,14" StrokeThickness="2"/>
+                                    <TextBlock Margin="6,0,0,0">高速</TextBlock>
                                 </StackPanel>
                             </Button>
                         </UniformGrid>
                     </Border>
-                    <Button Grid.Column="2" Name="Tempo" ToolTip="左键加速，右键减速。支持 0.5 到 2 倍速" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="15" Foreground="White" Margin="5,0,0,0" AutomationProperties.Name="调节倍速">1×</Button>
-                    <Border Grid.Column="3" Height="21" Width="1" Background="#384960"/>
-                    <Button Grid.Column="4" Name="Pause" Height="38" Margin="3,0" Background="#DBEBFF" Foreground="#122747" AutomationProperties.Name="暂停或继续">
+                    <Button Grid.Column="2" Name="Tempo" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="16" Margin="4,0,0,0"
+                            ToolTip="左键加速，右键减速。也可以滚动滚轮。" />
+                    <Border Name="Separator" Grid.Column="3" Background="{DynamicResource Divider}" Width="1" Height="24" Margin="0,0,7,0"/>
+                    <Button Grid.Column="4" Name="Pause" Height="40" Foreground="{DynamicResource OnAccent}" Margin="2,0,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Name="PauseGlyph" Fill="#122747" Data="M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z"/>
+                            <Path Name="PauseGlyph" Fill="{Binding Foreground,ElementName=Pause}" StrokeThickness="1.1" Data="M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z"/>
                             <TextBlock Name="PauseText" FontWeight="DemiBold" Margin="8,0,0,0" VerticalAlignment="Center">暂停</TextBlock>
-                            <Border Margin="9,0,0,0" Padding="4,1" CornerRadius="4" BorderThickness="1" BorderBrush="#440F274E">
-                                <TextBlock Name="PauseKey" Opacity=".85" FontSize="11" FontFamily="Segoe UI" FontWeight="DemiBold">F8</TextBlock>
+                            <Border Name="PauseCap" Margin="8,0,0,0" Padding="4,1" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource OnAccent}" Background="#0FFFFFFF">
+                                <TextBlock Name="PauseKey" FontSize="11.5" FontFamily="Segoe UI" FontWeight="SemiBold">F8</TextBlock>
                             </Border>
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="5" Name="Stop" Height="38" Background="#29E45D70" Foreground="#FFB1B9" ToolTip="停止并关闭教学。不会撤销已完成的操作" AutomationProperties.Name="停止">
+                    <Button Grid.Column="5" Name="Stop" Foreground="{DynamicResource Ink}" Margin="8,0,3,0" AutomationProperties.Name="停止">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="11" Height="11" CornerRadius="2.5" Background="#FF8999"/>
-                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center">停止</TextBlock>
-                            <Border Margin="8,0,0,0" Padding="4,1" CornerRadius="4" BorderThickness="1" BorderBrush="#51FFB1B9">
-                                <TextBlock Name="StopKey" FontSize="11" FontFamily="Segoe UI" FontWeight="DemiBold">F9</TextBlock>
+                            <Border Name="StopMark" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource Danger}"/>
+                            <TextBlock Margin="8,0,0,0" FontWeight="DemiBold">停止</TextBlock>
+                            <Border Name="StopCap" Margin="8,0,0,0" Padding="4,1" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource Divider}">
+                                <TextBlock Name="StopKey" Foreground="{DynamicResource Muted}" FontSize="11.5" FontFamily="Segoe UI" FontWeight="SemiBold">F9</TextBlock>
                             </Border>
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="6" Name="Fold" Padding="0" ToolTip="收起输入栏" Width="34" HorizontalAlignment="Right" AutomationProperties.Name="折叠输入栏">
-                        <Path Name="FoldGlyph" Stroke="#CDDBEE" StrokeThickness="1.7" Data="M1,3 L7,9 13,3"/>
+                    <Button Grid.Column="6" Name="Fold" Width="36" Height="36" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}">
+                        <Path Name="FoldGlyph" StrokeThickness="1.9" Data="M1,3 L7,9 13,3"/>
                     </Button>
-                    <Grid Grid.Row="1" Grid.ColumnSpan="7" Name="Lower">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="97"/><ColumnDefinition Width="111"/></Grid.ColumnDefinitions>
-                        <Border Name="Field" CornerRadius="11" Height="39" Margin="0,11,5,0" BorderThickness="1" BorderBrush="#39495F" Background="#9B081321">
+                    <Grid Grid.Row="1" Grid.ColumnSpan="7" Name="Lower" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="80"/><ColumnDefinition Width="111"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Name="Field" Height="42" CornerRadius="21" Margin="0,0,5,0" BorderThickness="1.5" Background="{DynamicResource Well}">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="38"/><ColumnDefinition Width="*"/><ColumnDefinition Width="38"/></Grid.ColumnDefinitions>
-                                <Path HorizontalAlignment="Center" Stroke="#9DB5D5" Data="M3,1 H14 Q17,1 17,4 V10 Q17,13 14,13 H8 L3,16 V13 Q0,13 0,10 V4 Q0,1 3,1 Z M4,5 H12 M4,9 H9" StrokeThickness="1.4"/>
-                                <TextBlock Name="Hint" Grid.Column="1" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#9BB1CD" TextTrimming="CharacterEllipsis" Text="提问，或输入「慢一点」"/>
-                                <TextBox Grid.Column="1" Name="Entry" CaretBrush="White" VerticalContentAlignment="Center" MaxLength="240" BorderThickness="0" Padding="0" Background="Transparent" Foreground="White" FocusVisualStyle="{x:Null}" AutomationProperties.Name="输入指令或问题"/>
-                                <Button Grid.Column="2" Name="Send" Padding="0" Width="29" Height="27" ToolTip="回车提交" Background="#2D405A" AutomationProperties.Name="提交">
-                                    <Path Stroke="#E5F0FF" Data="M1,7 L7,1 L13,7 M7,1 V14" StrokeThickness="1.85"/>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/>
+                                </Grid.ColumnDefinitions>
+                                <Path HorizontalAlignment="Center" Stroke="{DynamicResource Muted}" Data="M1,7 A8,7 0 1 1 5,13 L1,15 2.1,10.6 Q1,9 1,7 M5,7 H5.2 M9,7 H9.2 M13,7 H13.2"/>
+                                <TextBlock Name="Hint" Grid.Column="1" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+                                <TextBox Grid.Column="1" Name="Entry" CaretBrush="{DynamicResource Accent}" VerticalContentAlignment="Center" MaxLength="240"
+                                         BorderThickness="0" Padding="0" Background="Transparent" Foreground="{DynamicResource Ink}"
+                                         FocusVisualStyle="{x:Null}" AutomationProperties.Name="输入问题或指令"/>
+                                <Button Grid.Column="2" Name="Send" Padding="0" Width="30" Height="30" ToolTip="发送 · Enter" AutomationProperties.Name="发送">
+                                    <Path Data="M1,7 L7,1 L13,7 M7,1 V14" StrokeThickness="2"/>
                                 </Button>
                             </Grid>
                         </Border>
-                        <Button Grid.Column="1" Name="Repeat" Margin="3,11,2,0" ToolTip="暂停并重看讲解，不会重复操作" AutomationProperties.Name="回看讲解">
+                        <Button Grid.Column="1" Name="Theme" Width="36" Height="36">
+                            <Path Name="ThemeGlyph" Data="M10 1 A9 9 0 1 0 19 10 Q9 11 10 1"/>
+                        </Button>
+                        <Button Grid.Column="2" Name="Repeat" ToolTip="暂停并回看讲解，不会重复操作" AutomationProperties.Name="回看讲解">
                             <StackPanel Orientation="Horizontal">
-                                <Path Stroke="#B6CAE4" Data="M1,1 V6 H6 M1,6 A7.5,7.5 0 1 1 1.6,12 M8.5,4.5 V9 L11,10.5" StrokeThickness="1.45"/>
-                                <TextBlock Margin="7,0,0,0">回看</TextBlock>
+                                <Path Data="M1,1 V6 H6 M1,6 A7.5,7.5 0 1 1 1.6,12 M8.5,4.5 V9 L11,10.5"/>
+                                <TextBlock Margin="6,0,0,0">回看</TextBlock>
                             </StackPanel>
                         </Button>
-                        <Button Grid.Column="2" Name="Step" Margin="1,11,0,0" Padding="6,0" ToolTip="开启后，每一步都等你确认再执行" AutomationProperties.Name="逐步确认">
+                        <Button Grid.Column="3" Name="Step" ToolTip="每一步都等你确认后再执行" AutomationProperties.Name="逐步确认">
                             <StackPanel Orientation="Horizontal">
-                                <Border Name="ToggleTrack" Background="#52627C" Width="28" Height="16" CornerRadius="8">
-                                    <Ellipse Name="ToggleDot" Fill="White" Height="12" Width="12" HorizontalAlignment="Left" Margin="2,0"/>
+                                <Border Name="ToggleTrack" Width="34" Height="20" CornerRadius="10" VerticalAlignment="Center">
+                                    <Ellipse Name="ToggleDot" Fill="White" Height="16" Width="16" HorizontalAlignment="Left" Margin="2,0"/>
                                 </Border>
                                 <TextBlock Name="StepText" Margin="7,0,0,0">逐步确认</TextBlock>
                             </StackPanel>
                         </Button>
                     </Grid>
-                    <Button Name="SelectApp" Grid.ColumnSpan="7" Grid.Row="1" Background="#255BD5" Foreground="White" Height="39" Visibility="Collapsed" Margin="0,11,0,0" FontWeight="DemiBold" AutomationProperties.Name="切换应用">切换到绘图软件</Button>
+                    <Button Name="SelectApp" Grid.ColumnSpan="7" Grid.Row="1" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"
+                            Visibility="Collapsed" Margin="0,10,0,0" FontWeight="DemiBold" AutomationProperties.Name="切换应用">切换到绘图软件</Button>
                 </Grid>
-            </Border>
-            <Border Name="Rail" Height="3" VerticalAlignment="Bottom" Margin="44,0,44,21" CornerRadius="2" Background="#1D4A6C9A" Visibility="Collapsed">
-                <Border Name="Progress" Width="0" HorizontalAlignment="Left" CornerRadius="2">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#619AFF" Offset="0"/>
-                            <GradientStop Color="#60E0CD" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Border.Background>
-                </Border>
             </Border>
         </Grid>
     </Viewbox>

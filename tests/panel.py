@@ -82,7 +82,7 @@ def click(name):
     check()
     pos = {
         "input": (138, 99),
-        "send": (506, 99),
+        "send": (480, 99),
         "review": (578, 99),
         "step": (683, 98),
         "teach": (247, 47),
@@ -93,7 +93,10 @@ def click(name):
         "fold": (724, 47),
     }[name]
     a, b, r, z = gui.GetWindowRect(panel)
-    k = (r - a) / 776
+    folded = name == "fold" and status()["compact"]
+    if folded:
+        pos = (pos[0] - 258, pos[1])
+    k = (r - a) / (518 if folded else 776)
     target = (round(a + pos[0] * k), round(b + pos[1] * k))
     assert gui.GetAncestor(gui.WindowFromPoint(target), 2) == panel, (name, target, panel)
     api.SetCursorPos(target)

@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 [assembly:AssemblyTitle("GuideMouse")]
 [assembly:AssemblyProduct("GuideMouse MCP")]
-[assembly:AssemblyVersion("4.4.0.0")]
+[assembly:AssemblyVersion("4.5.0.0")]
 
 sealed class Request
 {
@@ -33,6 +33,8 @@ sealed class Request
     public double seconds { get; set; }
     public double speed { get; set; }
     public bool? manual { get; set; }
+    public string appearance { get; set; }
+    public string motion { get; set; }
     public bool? compact { get; set; }
     public bool? capture { get; set; }
     public bool? ribbon { get; set; }
@@ -55,7 +57,7 @@ sealed class Request
 
 partial class Guide : FrameworkElement
 {
-    const string VersionTag = "4.4.0";
+    const string VersionTag = "4.5.0";
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 1024 * 256 };
     static readonly Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
     static readonly HashSet<string> jobs =
@@ -143,6 +145,7 @@ partial class Guide : FrameworkElement
             fast = r.mode == "fast";
             manual = r.manual == true;
             compact = r.compact == true;
+            ConfigureAppearance(r, true);
             speed = r.speed > 0 ? r.speed : 1;
             fontSize = r.font ?? "normal";
             lastReason = action = phase = pauseReason = "";
@@ -181,6 +184,7 @@ partial class Guide : FrameworkElement
                 bar.Show();
                 HwndSource.FromHwnd(H(bar)).AddHook(Hook);
                 var handle = H(bar);
+                panelHotkey = RegisterHotKey(handle, 10, 0x4003, 0x47);
                 pauseKey = RegisterHotKey(handle, 8, 0x4000, 119) ? "F8" : "";
                 stopKey = RegisterHotKey(handle, 9, 0x4000, 120) ? "F9" : "";
                 if (stopKey == "")
@@ -570,6 +574,11 @@ partial class Guide : FrameworkElement
             SetPaused(false, "user");
             break;
         case "mode":
+            if (r.appearance != null || r.motion != null)
+            {
+                ConfigureAppearance(r, false);
+                ApplyAppearance();
+            }
             if (r.mode != null)
                 fast = r.mode == "fast";
             if (r.speed > 0)
@@ -718,6 +727,9 @@ partial class Guide : FrameworkElement
                              has_review = history.Count > 0,
                              pause_key = pauseKey,
                              stop_key = stopKey,
+                             panel_key = panelHotkey ? "Ctrl+Alt+G" : "",
+                             appearance = night ? "dark" : "light",
+                             reduced_motion = lessMotion,
                              panel = locked ? H(bar).ToInt64() : 0,
                              elapsed_ms = sessionClock.ElapsedMilliseconds,
                              session = epoch };
@@ -822,7 +834,7 @@ partial class Guide : FrameworkElement
             if (args.Contains("--pipe"))
                 host.ReadPipe();
             else
-                host.ShowPractice(args);
+                app.Shutdown();
         };
         app.Run();
     }

@@ -123,13 +123,13 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
                 raise ValueError(name)
             code["replay/media/" + name] = folder / name
     archive(
-        out / "GuideMouse-Web-v4.4.zip",
+        out / "GuideMouse-Web-v4.5.zip",
         "GuideMouse-Web",
         web | sources("ADAPTERS.md") | sources("THIRD_PARTY.md") | sources("adapters/*.py"),
     )
-    archive(out / "GuideMouse-MCP-v4.4.zip", "GuideMouse-MCP", package)
+    archive(out / "GuideMouse-MCP-v4.5.zip", "GuideMouse-MCP", package)
     label = "源码含实录" if include_media else "源码"
-    archive(out / f"GuideMouse-v4.4-{label}.zip", "GuideMouse-source", code)
+    archive(out / f"GuideMouse-v4.5-{label}.zip", "GuideMouse-source", code)
 
 
 if __name__ == "__main__":

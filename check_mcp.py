@@ -54,7 +54,7 @@ async def check(script, panel, lite=False):
             return json.loads(result.content[0].text)
 
         s = await call("status")
-        if s.get("version") != "4.4.0" or s["active"]:
+        if s.get("version") != "4.5.0" or s["active"]:
             raise RuntimeError("服务版本或初始状态不正确。")
         print(f"GuideMouse {s['version']}   ·   stdio MCP   ·   {len(tools)} 项工具")
         print(f"主屏 {s['width']} × {s['height']}   ·   Python {sys.version.split()[0]}")

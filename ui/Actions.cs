@@ -114,7 +114,13 @@ partial class Guide
             reading = Math.Min(reading, 680);
         bool fixedReading = seconds > 0 && !rapid;
         double fade = Math.Min(145, reading * .5);
-        await Animate(fade, f => reveal = 1 - Math.Pow(1 - f, 3), fixedReading);
+        if (lessMotion)
+        {
+            reveal = 1;
+            InvalidateVisual();
+            await Animate(fade, null, fixedReading);
+        }
+        else await Animate(fade, f => reveal = 1 - Math.Pow(1 - f, 3), fixedReading);
         if (checkpoint && manual && serial == resumeSerial)
         {
             confirming = true;
@@ -127,11 +133,6 @@ partial class Guide
             await Animate(Math.Max(1, reading - fade), null, fixedReading);
         }
     }
-    readonly Point[] trail = new Point[5];
-    int trailCount, trailIndex;
-    static readonly System.Windows.Media.Pen[] trailPens =
-        { P("#7A387DFB", 4), P("#60387DFB", 3.5), P("#45387DFB", 3), P("#2B387DFB", 2.5), P("#14387DFB", 2) };
-
     async Task Travel(Point dest, bool real, double duration = 0, bool straight = false)
     {
         phase = "moving";
@@ -144,7 +145,6 @@ partial class Guide
                 VerifyHandsFree();
                 tip = ToDip(Pos());
             }
-            trailCount = trailIndex = 0;
             var start = tip;
             double distance = (dest - start).Length;
             if (distance < .5)
@@ -160,7 +160,8 @@ partial class Guide
             double time = duration > 0 ? duration : Math.Min(760, 160 + Math.Sqrt(distance) * 17);
             if (distance < 80)
                 time = Math.Min(time, 185 + distance * .8);
-            double bend = straight ? 0 : Math.Min(17, Math.Max(0, distance - 160) * .037);
+            double bend = straight || lessMotion ? 0 : Math.Min(17, Math.Max(0, distance - 160) * .037);
+            bool jump = lessMotion && !real && !down;
             var v = dest - start;
             await Animate(
                 time, f =>
@@ -177,14 +178,7 @@ partial class Guide
                               }
                               VerifyHandsFree();
                           }
-                          if (!native && f < .98)
-                          {
-                              trail[trailIndex] = tip;
-                              trailIndex = (trailIndex + 1) % trail.Length;
-                              trailCount = Math.Min(trail.Length, trailCount + 1);
-                          }
-                          else trailCount = 0;
-                          double t = Glide(f);
+                          double t = jump ? 1 : Glide(f);
                           tip = start + v * t + new Vector(-v.Y, v.X) * (bend * 4 * t * (1 - t) / distance);
                           tip = new Point(Limit(tip.X, 0, (sw - 1) / scale), Limit(tip.Y, 0, (sh - 1) / scale));
                           if (real)

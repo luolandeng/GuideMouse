@@ -52,7 +52,10 @@ async def measure(script, lite=False, exercise=False):
                 return json.loads(r.content[0].text)
 
             await call("start", True, pointer="shared")
-            s = await call("start", mode="fast", speed=2)
+            s = await call("start", mode="fast", speed=2, appearance="dark", motion="reduced")
+            assert s["appearance"] == "dark" and s["reduced_motion"]
+            s = await call("control", action="mode", appearance="light", motion="standard")
+            assert s["appearance"] == "light" and not s["reduced_motion"]
             assert s["pointer"] == "virtual" and s["active"]
             fill = dict(op="fill", x=510, y=305, text="输入主题检索词", value="充电桩 + 充电站")
             move = dict(op="move", x=300, y=300, text="主题栏", seconds=2)

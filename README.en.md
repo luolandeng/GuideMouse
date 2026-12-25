@@ -1,4 +1,4 @@
-# GuideMouse MCP 4.4
+# GuideMouse MCP 4.5 preview
 
 [简体中文](README.md) · [Browser and emulator adapters](ADAPTERS.md) · [Dependencies](THIRD_PARTY.md)
 
@@ -10,7 +10,7 @@ The default virtual pointer leaves your mouse free. Authorize shared mode only w
 
 ![Drawing two concentric circles in a SOLIDWORKS sketch with GuideMouse](docs/demo.gif)
 
-[Watch the full SOLIDWORKS recording (30 s, MP4)](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [Download GuideMouse](https://github.com/luolandeng/GuideMouse/releases/latest)
+[Watch the 4.4 SOLIDWORKS recording (30 s, MP4)](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [Download the published version](https://github.com/luolandeng/GuideMouse/releases/latest)
 
 ## Try it on Windows
 
@@ -26,9 +26,11 @@ Setup creates a local virtual environment, installs dependencies and checks the 
 
 Reconnect your client and try this prompt.
 
-> Start GuideMouse in virtual mode. Open the practice canvas, teach me to draw two concentric circles, and wait for my approval before each step. Let me practice on the canvas when the lesson ends.
+> I have Windows Paint open. Use the GuideMouse virtual pointer to show me where to change brushes. Leave the clicks to me.
 
 The Windows controls are currently in Chinese. Captions can be provided in the learner's language. In the compact profile use `start`, `run`, `screenshot`, `control`, `lesson`, `lesson_result`, `hotkey`, and `stop`. The full profile also offers local OCR, separate controls and native CAD lessons.
+
+The dock follows the Windows app theme. Click the moon or sun to switch themes, or right-click it to follow Windows again. Use Ctrl+Alt+G when available to pause and focus the controls. Tab moves between controls. Escape returns to the application and keeps the lesson paused. The Windows renderer runs through MCP and exits if opened on its own.
 
 ## Control and privacy
 
