@@ -74,10 +74,11 @@ partial class Guide
         {
             await RespectPause();
             Check();
-            currentStep = i+1;
-            totalSteps = plan.steps.Length;
+            bool course = plan.expectedWindow != 0 && plan.steps.Length == 1;
+            currentStep = course ? plan.step : i+1;
+            totalSteps = course ? plan.total : plan.steps.Length;
             var item = plan.steps[i];
-            var box = currentStep == totalSteps ? plan : item.check;
+            var box = i+1 == plan.steps.Length ? plan : item.check;
             baseline = null;
             if (box != null && box.wait_for != null)
             {

@@ -159,6 +159,11 @@ partial class Guide
         if (compact) ResizeDock(false);
         if (!bar.Activate()) return;
         TabStops(true);
+        if (askKey!="")
+        {
+            Keyboard.Focus(entry);
+            return;
+        }
         Keyboard.Focus(teach);
         Flash("Tab 切换控件，Esc 返回。演示保持暂停");
     }

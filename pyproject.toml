@@ -1,3 +1,19 @@
+[project]
+name = "guidemouse-mcp"
+version = "4.12.0"
+description = "On-screen Windows lessons with a virtual pointer, tooltips and step verification over MCP"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{name = "luolandeng"}]
+dependencies = ["mcp==1.30.0", "pywin32==312"]
+
+[project.urls]
+Repository = "https://github.com/luolandeng/GuideMouse"
+Issues = "https://github.com/luolandeng/GuideMouse/issues"
+Releases = "https://github.com/luolandeng/GuideMouse/releases"
+
 [tool.ruff]
 target-version = "py311"
 line-length = 108

@@ -22,26 +22,35 @@ partial class Guide
     string focusedApp = "";
     IntPtr waitingFor;
 
-    static IntPtr LocateWindow(string target)
+    static IntPtr LocateWindow(string target, string exact = null, long processId=0)
     {
         string executable = target == "autocad" ? "acad" : target == "solidworks" ? "SLDWORKS" : "";
-        if (executable == "")
-            throw new ArgumentException("只支持已经运行的 AutoCAD 或 SOLIDWORKS。");
+        bool byTitle = target == "window" && !String.IsNullOrWhiteSpace(exact) && exact.Length <= 256;
+        if(processId<0 || processId>Int32.MaxValue || (processId!=0 && !byTitle))
+            throw new ArgumentException("进程编号只能用于指定标题的窗口。");
+        if (executable == "" && !byTitle)
+            throw new ArgumentException("请指定完整的窗口标题。");
         var ids = new HashSet<uint>();
-        foreach (var process in Process.GetProcessesByName(executable))
+        if (!byTitle)
         {
-            using (process) ids.Add((uint)process.Id);
+            foreach (var process in Process.GetProcessesByName(executable))
+            {
+                using (process) ids.Add((uint)process.Id);
+            }
         }
+        uint self;
+        using (var process = Process.GetCurrentProcess()) self = (uint)process.Id;
         var candidates = new List<IntPtr>();
         EnumWindows(delegate(IntPtr h, IntPtr unused) {
             uint pid;
             GetWindowThreadProcessId(h, out pid);
-            if (!ids.Contains(pid) || !IsWindowVisible(h) || GetAncestor(h, 3) != h)
+            if(processId!=0 && pid!=processId) return true;
+            if ((!byTitle && !ids.Contains(pid)) || pid == self || !IsWindowVisible(h) || GetAncestor(h, 3) != h)
                 return true;
             var title = new StringBuilder(512);
             GetWindowText(h, title, title.Capacity);
             var label = title.ToString();
-            bool matches = target == "autocad"
+            bool matches = byTitle ? label == exact : target == "autocad"
                                ? label.StartsWith("Autodesk AutoCAD", StringComparison.OrdinalIgnoreCase)
                                : label.StartsWith("SOLIDWORKS 20", StringComparison.OrdinalIgnoreCase);
             if (matches)
@@ -54,11 +63,11 @@ partial class Guide
         return candidates[0];
     }
 
-    async Task FocusApplication(string target, double seconds)
+    async Task FocusApplication(string target, double seconds, string exact,long processId)
     {
         if (quietTest || editing || paused)
             throw new InvalidOperationException("请结束面板输入并继续后再切换窗口。");
-        var destination = LocateWindow(target);
+        var destination = LocateWindow(target, exact,processId);
         visible = false;
         InvalidateVisual();
         focusedApp = "";
@@ -72,7 +81,7 @@ partial class Guide
                 ShowWindowAsync(destination, 9);
             if (GetForegroundWindow() != destination)
                 SetForegroundWindow(destination);
-            string label = target == "autocad" ? "AutoCAD" : "SOLIDWORKS";
+            string label = target == "window" ? (exact.Length <= 16 ? exact : "指定窗口") : target == "autocad" ? "AutoCAD" : "SOLIDWORKS";
             var start = Stopwatch.StartNew();
             var button = Part<System.Windows.Controls.Button>("SelectApp");
             do
@@ -103,6 +112,8 @@ partial class Guide
                 throw new ArgumentException("Windows 没有切换前台，请先手动选中 " + label +
                                             "。未发送键鼠输入。");
             }
+            if (target == "window" && LocateWindow(target, exact,processId) != destination)
+                throw new ArgumentException("目标窗口已变化，请重新核对。");
             observed = front = new Surface(destination);
             returnWindow = destination;
             focusedApp = target;

@@ -65,8 +65,31 @@ partial class Guide
         }
         SaveBitmap(visual, sw, sh, scale, file);
     }
+    static void MarkerTests()
+    {
+        using (var patch = new System.Drawing.Bitmap(31, 31))
+        using (var g = System.Drawing.Graphics.FromImage(patch))
+        {
+            g.Clear(System.Drawing.Color.FromArgb(32, 40, 50));
+            g.DrawEllipse(System.Drawing.Pens.CornflowerBlue, 4, 4, 22, 22);
+            if (HasMarker(patch)) throw new Exception("Guide ring mistaken for snap");
+            g.DrawLine(System.Drawing.Pens.Lime, 1, 15, 29, 15);
+            if (HasMarker(patch)) throw new Exception("Green line mistaken for snap");
+            g.Clear(System.Drawing.Color.Black);
+            g.DrawRectangle(System.Drawing.Pens.Lime, 9, 9, 12, 12);
+            if (!HasMarker(patch)) throw new Exception("Endpoint not seen");
+            g.Clear(System.Drawing.Color.Black);
+            g.DrawEllipse(System.Drawing.Pens.Lime, 9, 9, 12, 12);
+            if (!HasMarker(patch)) throw new Exception("Center not seen");
+        }
+        var cue = new Card(new Point(10, 10), "", "捕捉端点", "", "", 0, 0) { cue = "trace" };
+        var trace = ReadingTime(cue);
+        cue.cue = "snap";
+        if (ReadingTime(cue) <= trace) throw new Exception("Missing snap dwell");
+    }
     void CheckLayouts(string[] args)
     {
+        MarkerTests();
         var configs = new double[,] { { 1280, 720, 1 },    { 1280, 720, 1.5 }, { 1366, 768, 1.25 },
                                       { 1920, 1080, 1.5 }, { 1920, 1080, 2 },  { 2560, 1600, 1.5 },
                                       { 3840, 2160, 2 },   { 1024, 768, 1 },   { 1500, 854, 2 } };
@@ -131,6 +154,20 @@ partial class Guide
                                 }
                             }
                     }
+            }
+            if (wide >= 1150 && tall >= 650)
+            {
+                var corner = new Point(180, 76);
+                var tipBox = new Rect(0, 82, 655, 355);
+                if (Overlap(Place(corner, 330, 135, true, tipBox), tipBox) > .01)
+                    throw new Exception("Expanded tooltip covers caption");
+                var title = new Rect(wide * .42, tall - 162, wide * .35, 144);
+                bar.Top = tall - bar.Height - 35;
+                bar.Left = (wide - bar.Width) / 2;
+                Avoid(title);
+                if (Overlap(DockRect(), title) > .01 ||
+                    Overlap(Place(new Point(wide * .34, tall - 205), 310, 132, true, title), title) > .01)
+                    throw new Exception("Obscured drawing title");
             }
             bar.Close();
             bar = null;

@@ -70,6 +70,13 @@ class NativeLesson:
                 raise RuntimeError("前台已离开 AutoCAD，已停止输入。")
             dynamic = active != self.owner
             if dynamic and not self.is_dynamic(active):
+                # Some AutoCAD builds surface a short-lived owned window when the
+                # edit closes. Never send it input. Wait for the real canvas.
+                if blocked_at is None:
+                    blocked_at = time.monotonic()
+                if time.monotonic() - blocked_at < .32:
+                    time.sleep(.02)
+                    continue
                 raise RuntimeError("检测到其他窗口，请检查 CAD 对话框。")
             if self.drawing and self.drawing.lower() not in gui.GetWindowText(self.owner).lower():
                 raise RuntimeError("活动图纸已变化，已停止输入。")
@@ -114,7 +121,7 @@ class NativeLesson:
                 x=x,
                 y=y,
                 step=self.idx,
-                total=7,
+                total=getattr(self, "total_steps", 7),
                 text="回到刚才的输入位置。",
                 floor=self.bounds[3],
             )

@@ -14,7 +14,7 @@ EXPECTED = frozenset(
 start status focus_app screenshot find_text sequence demonstrate move hover scroll explain
 highlight click drag type hotkey wait pause resume set_mode review answer lesson_result
 hide clear_annotations practice stop autocad_native_circles solidworks_native_circles
-autocad_concentric
+autocad_concentric autocad_shaft course locate_controls cad_draft inspect_ui explain_ui teach_ui click_and_verify
 """.split()
 )
 
@@ -26,21 +26,25 @@ def entry():
     return here / "server.py"
 
 
-async def check(script, panel, lite=False):
+async def check(script, panel, lite=False, ask_only=False):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    params = StdioServerParameters(
-        command=sys.executable, args=["-X", "utf8", str(script)] + (["--lite"] if lite else [])
-    )
+    flags = ["--ask-only"] if ask_only else ["--lite"] if lite else []
+    params = StdioServerParameters(command=sys.executable, args=["-X", "utf8", str(script), *flags])
     async with stdio_client(params) as (r, w), ClientSession(r, w) as c:
         await c.initialize()
-        tools = [t.name for t in (await c.list_tools()).tools]
+        schemas = (await c.list_tools()).tools
+        tools = [t.name for t in schemas]
         expected = (
-            set("start screenshot run control lesson hotkey lesson_result stop".split())
+            set(
+                "start screenshot run control lesson hotkey lesson_result stop course locate_controls cad_draft inspect_ui explain_ui teach_ui click_and_verify".split()
+            )
             if lite
             else EXPECTED
         )
+        if ask_only:
+            expected = {"start", "inspect_ui", "explain_ui", "teach_ui", "lesson_result", "stop"}
         missing = expected - set(tools)
         if missing or len(tools) != len(expected):
             raise RuntimeError(f"工具清单不匹配，缺少 {sorted(missing)}")
@@ -53,8 +57,21 @@ async def check(script, panel, lite=False):
                 raise RuntimeError(result.content[0].text)
             return json.loads(result.content[0].text)
 
+        if ask_only:
+            if next(t.inputSchema for t in schemas if t.name == "start").get("properties"):
+                raise RuntimeError("只读入口不应允许切换指针模式。")
+            if panel:
+                try:
+                    s = await call("start")
+                    if s.get("version") != "4.12.0" or s.get("pointer") != "virtual" or not s.get("active"):
+                        raise RuntimeError("只读入口版本或状态错误。")
+                finally:
+                    await call("stop")
+            print(f"只读跟练通过，已核对 {len(tools)} 项工具和启动参数。")
+            return
+
         s = await call("status")
-        if s.get("version") != "4.5.0" or s["active"]:
+        if s.get("version") != "4.12.0" or s["active"]:
             raise RuntimeError("服务版本或初始状态不正确。")
         print(f"GuideMouse {s['version']}   ·   stdio MCP   ·   {len(tools)} 项工具")
         print(f"主屏 {s['width']} × {s['height']}   ·   Python {sys.version.split()[0]}")
@@ -80,7 +97,9 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("server", nargs="?", type=Path, default=entry())
-    p.add_argument("--lite", action="store_true", help="Use the compact 8-tool profile")
+    profiles = p.add_mutually_exclusive_group()
+    profiles.add_argument("--lite", action="store_true", help="Use the compact 15-tool profile")
+    profiles.add_argument("--ask-only", action="store_true", help="Use the read-only 6-tool profile")
     options = p.add_mutually_exclusive_group()
     options.add_argument(
         "--panel", action="store_true", help="Show the virtual dock briefly and verify its controls"
@@ -94,6 +113,8 @@ def main():
     launch = {"command": sys.executable, "args": ["-X", "utf8", str(script)]}
     if args.lite:
         launch["args"].append("--lite")
+    if args.ask_only:
+        launch["args"].append("--ask-only")
     if args.json:
         print(json.dumps({"mcpServers": {"guidemouse": launch}}, ensure_ascii=False, indent=2))
         return
@@ -110,7 +131,7 @@ def main():
         except importlib.metadata.PackageNotFoundError:
             p.error(f"缺少 {name}，请使用同一 Python 安装 requirements.txt。")
     try:
-        asyncio.run(asyncio.wait_for(check(script, args.panel, args.lite), timeout=35))
+        asyncio.run(asyncio.wait_for(check(script, args.panel, args.lite, args.ask_only), timeout=35))
     except Exception as exc:
         while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
             exc = exc.exceptions[0]

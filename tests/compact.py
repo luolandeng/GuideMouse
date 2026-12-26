@@ -42,7 +42,9 @@ async def measure(script, lite=False, exercise=False):
             if not exercise:
                 return
             names = {t.name for t in tools.tools}
-            assert names == set("start screenshot run control lesson hotkey lesson_result stop".split())
+            assert names == set(
+                "start screenshot run control lesson hotkey lesson_result stop course locate_controls cad_draft inspect_ui explain_ui teach_ui click_and_verify".split()
+            )
 
             async def call(n, err=False, **kw):
                 r = await asyncio.wait_for(c.call_tool(n, kw), 10)

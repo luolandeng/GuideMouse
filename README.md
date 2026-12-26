@@ -1,23 +1,102 @@
-# GuideMouse MCP 4.5 预览版
+# GuideMouse MCP 4.12.0 预览版
 
-[English](README.en.md) · [使用接口](接口.md) · [浏览器与 MuMu](ADAPTERS.md) · [验收记录](docs/validation.md) · [依赖与素材](THIRD_PARTY.md)
+[English](README.en.md) · [使用接口](接口.md) · [浏览器与 MuMu](ADAPTERS.md) · [验收记录](docs/validation.md) · [GPL 3.0](LICENSE) · [依赖与素材](THIRD_PARTY.md)
 
 **GuideMouse 让 AI 在你的 Windows 桌面上手把手教你用软件。**
 
-接入支持 MCP 的 AI 助手后，试着说一句「教我在 SOLIDWORKS 里画两个同心圆」。指针会标出该点哪里，中文气泡会解释每一步。跟不上时，你可以随时暂停、提问或回看讲解。
+问一句「在 WPS 里插入表格，第一步点哪里？」指针会在真实窗口里标出位置，中文气泡解释这一步。你可以自己试，选错了还能看到纠正提示。
 
 默认使用独立指针，不占用你的鼠标。需要 AI 实际点击时，再授权使用共享指针。
 
+**[下载 4.12.0 预览版](https://github.com/luolandeng/GuideMouse/releases/tag/v4.12.0)** · [安装步骤](#快速开始) · [WPS 跟练实录](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-WPS.mp4) · [实测数据](docs/validation.md)
+
+![在真实 WPS 文字窗口里先误选审阅，改选插入后核对表格按钮](docs/wps.gif)
+
+*录屏节选。测试程序模拟学员切换选项卡，模型负责选目标和讲解。*
+
+### 选一个入口
+
+| 你想做什么 | 从这里开始 |
+| --- | --- |
+| 已有支持 MCP 的助手 | [接入只读跟练](#快速开始)，让助手在当前软件里指路 |
+| 不知道按钮在哪里 | 用 `Teach-GuideMouse.cmd` 先说目标，再按 F7 |
+| 知道位置，想问按钮的用途 | 用 `Ask-GuideMouse.cmd` 指向按钮，按 F7 |
+
+两个 F7 入口都需要 Windows 版 DeepSeek Harness 和事先配置好的 `guidemouse` 专用配置。安装包不含模型账号或密钥。使用其他 MCP 客户端无需安装 DeepSeek Harness。
+
+### 不知道按钮在哪儿
+
+在配置好 DeepSeek Harness 的电脑上，打开 `Teach-GuideMouse.cmd`，输入一个问题，按回车。切回要学的软件，按 **F7**。
+
+> 我想在 WPS 里加一张表。先告诉我该切到哪个选项卡，等我自己点，再帮我确认左上方有没有出现“表格”。
+
+加一句「等我自己点，再帮我检查」就能跟练。指针标出入口，气泡讲解下一步，鼠标由你控制。在支持核对的选项卡组里，选错会收到提示。改对后，它会核对选中状态和新出现的文字。按 **F8** 暂停或继续，按 **F9** 停止。
+
+快速跟练每次只教一步。模型会收到问题、程序名、控件摘要、图案描述和部分工具栏短标签，消耗已配置的模型额度。图像留在本机。请避开隐私窗口。只认出图案或短文字时，先悬停看软件自己的提示。[快速跟练的设置和限制](接口.md#先说目标再去找按钮)
+
+### 指哪问哪，自己动手
+
+在已配置 DeepSeek Harness 的 Windows 电脑上，打开 `Ask-GuideMouse.cmd`，按回车启动。将鼠标放在一个按钮上，按 **F7** 问「这个怎么用」。也可以先在控制条写「为什么点不了」，按回车，再指向控件按 F7。指针移开后，讲解仍跟着原控件。F8 暂停，F9 退出。热键冲突时以控制条显示为准。
+
+碰到看不懂的图标，GuideMouse 会先读控件，再在本机看图案或短标签。只有外观线索时，先悬停看软件自己的提示。你展开选项卡、切换开关，或让灰色按钮恢复可用时，它会在原处告诉你核对结果。没有确认时，先别重复点击。
+
+F7 入口需要本机已有 `guidemouse` 专用 DSH 配置和 Python 环境。模型会收到程序名、目标和附近控件的简短信息、图形线索及你的问题，提问会用掉模型额度。桌面截图留在本机，鼠标由你控制。请避开含隐私的窗口。
+
+### 让助手看你做一步
+
+> 我总把查当前文件和查整个项目弄混。请指给我看该点哪个图标，等我自己点，再看看打开的面板对不对。
+
+其他 MCP 客户端可以启动 `python -X utf8 server.py --ask-only`。用 `inspect_ui` 找位置，`explain_ui` 讲用途，`teach_ui` 等你动手。能识别的同组选项选错时会有提示，改对后再核对。明确授权助手操作时，完整或精简模式的 `click_and_verify` 可以点一次，再看开关状态或新出现的标题。[查看调用示例和限制](接口.md)
+
 ![在 SOLIDWORKS 草图中以原点为圆心画两个同心圆](docs/demo.gif)
 
-[观看 4.4 版 SOLIDWORKS 实录（30 秒，MP4）](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [下载已发布版本](https://github.com/luolandeng/GuideMouse/releases/latest)
+[观看 4.4 版 SOLIDWORKS 实录（30 秒，MP4）](https://github.com/luolandeng/GuideMouse/releases/download/v4.4.0/GuideMouse-demo.mp4) · [查看稳定版](https://github.com/luolandeng/GuideMouse/releases/latest)
+
+### 保存 DWG 后接着教
+
+在中文 AutoCAD 的空闲绘图窗口中授权共享鼠标，试着说「用 cad_draft 教我画 120 × 60 mm 的双孔板，先画外框和长宽标注，然后保存，课名叫双孔板 A」。重新打开原来的 DWG 后，告诉助手「核对双孔板 A 的进度，接着画孔」。
+
+助手按整毫米规划矩形、直线、圆和尺寸。GuideMouse 在本机连续点击工具栏、输入半径，逐个核对图元并保存。换会话或重启 CAD 后，会重新检查文件和已画内容。文件被改动或结果不明时先停下。详见[使用接口](接口.md#保存-dwg-后续教)。
+
+### 面板停下时怎么办
+
+- 长任务运行约 6 秒会先返回 `pending`。助手用 `lesson_result` 等原任务完成，你可以继续看演示。
+- 面板显示「需核对」时，当前动作已取消。先看清画面再点「确认」。确认只解除暂停，不会重放点击。
+- 如果渲染进程退出，先检查软件里已经完成的步骤。新进程从空闲状态开始，助手不会自动重发原任务。
+
+### 换个软件也能接着教
+
+开始时说「用 GuideMouse 教我画矩形，这节课叫底板外框，记住进度」。中途断线，切回原图说「核对底板外框的断点，接着教」。换个会话也能按课名找回进度。遇到重名的课，先由你确认。点击结果不明确时，先停下核对。
+
+两种模式都支持 [通用课程](接口.md#通用断点续教)。要从第一步开始用 `course` 记录。临时操作无法事后找回。断点保存在本机，请另行保存文档。
+
+### 在 AutoCAD 里跟着画阶梯轴
+
+打开中文版 AutoCAD 的「默认」选项卡，展开功能区和下方命令栏。请助手「用 GuideMouse 通过工具栏演示阶梯轴」。它会新建一张未保存的公制图纸，预设图层和栅格，依次点矩形、直线、圆、标注和文字。F8 暂停或继续，F9 停止。请先保存自己的工程。此示例以简化教学图为目标，需核对本机捕捉和文字显示。
+
+### 阶梯轴示例的图元核验
+
+在 4.7 的阶梯轴课里，断开 MCP 后请保留原 AutoCAD 窗口和未保存的练习图。切回这张图，核对命令行，确认退出当前命令不会丢掉需要的输入后，再说「用 GuideMouse 核对断点，接着上次的阶梯轴继续画」。
+
+助手会核对已有轮廓、圆和标注，找到最后画好的位置再继续。关闭图纸、另存或重启 AutoCAD 后，本次断点失效。断点只记录进度，不能代替保存图纸。
 
 ## 快速开始
 
-Windows x64 下安装 64 位 Python 3.11 或 3.12 和 .NET Framework 4.8。将 Windows 运行包解压到长期保留的目录，或使用仓库源码。在该目录的 PowerShell 中按客户端选择一条命令。
+准备 Windows x64、64 位 Python 3.11 或 3.12 和 .NET Framework 4.8。下载 [Windows 运行包](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-MCP-v4.12.0.zip)，解压后进入含有 `setup.ps1` 的目录。
+
+第一次试用，建议先在 PowerShell 里准备环境，生成只读配置。
 
 ```powershell
-.\setup.ps1                      # Antigravity，自动注册 8 个工具并安装 Skill
+.\setup.ps1 -Client Json -Check
+.\.venv\Scripts\python.exe -X utf8 check_mcp.py --ask-only --json
+```
+
+把输出的 `guidemouse` 条目合并到客户端的 `mcpServers`，重新连接。只读模式有 6 个工具，可以指示位置和核对操作，没有桌面点击或截图工具。模型会收到控件信息，请避开隐私窗口。
+
+需要连续演示或已授权的输入时，可以改用以下命令之一。
+
+```powershell
+.\setup.ps1                      # Antigravity，自动注册 15 个工具并安装 Skill
 .\setup.ps1 -Client Json         # 输出通用 MCP 配置
 .\setup.ps1 -Client Toml -Full   # 输出 Codex 的完整模式配置
 ```
@@ -48,7 +127,7 @@ if (!(Test-Path .\runtime\GuideMouse.Host.exe)) { .\build.ps1 }
 agy mcp list
 ```
 
-如果系统找不到 agy，给安装器加上 `--agy "C:\路径\agy.exe"`，并用相同路径运行 CLI。需要全部 30 个工具时，两条安装命令都去掉 `--lite`。安装器会先自检，再通过 `agy mcp add` 注册服务，将技能文件放到 `~/.gemini/config/skills/guidemouse/SKILL.md`。遇到不同的同名配置或技能会停止，已有内容保持原样。安装器不会修改权限。
+如果系统找不到 agy，给安装器加上 `--agy "C:\路径\agy.exe"`，并用相同路径运行 CLI。需要全部 38 个工具时，两条安装命令都去掉 `--lite`。安装器会先自检，再通过 `agy mcp add` 注册服务，将技能文件放到 `~/.gemini/config/skills/guidemouse/SKILL.md`。遇到不同的同名配置或技能会停止，已有内容保持原样。安装器不会修改权限。
 
 重新连接反重力，在新对话里试试下面这句话。
 
@@ -60,9 +139,9 @@ agy mcp list
 
 ## 精简模式
 
-在客户端的 Python 参数里，将 `--lite` 放在 `server.py` 之后，重新连接即可使用 8 个工具。去掉参数会回到 30 个工具。两种模式共用一个运行包，选择其中一种连接就够了。安装包内的 `skills/guidemouse` 可放进 Codex 的 skills 目录，按需提供教学步骤。
+在客户端的 Python 参数里，将 `--lite` 放在 `server.py` 之后，重新连接即可使用 15 个工具。去掉参数会回到 38 个工具。两种模式共用一个运行包，选择其中一种连接就够了。安装包内的 `skills/guidemouse` 可放进 Codex 的 skills 目录，按需提供教学步骤。
 
-- 精简版支持开场截图、分组演示、局部截图、短文本填表、快捷键、教学控制、独立练习和两个原生 CAD 示例。
+- 精简版支持开场截图、分组演示、局部截图、短文本填表、快捷键、教学控制、独立练习和原生 CAD 示例。
 - 完整版另有文字定位、切换 CAD 窗口、逐项操作与直接建模等接口。
 - 同一窗口中可预计的操作可以在一次调用内连续执行。用 `check` 等指定区域变化并出现目标文字，用 `target` 在点击前核对鼠标落点。检查失败就停下并返回局部画面。[查看菜单示例](接口.md#在本机连续执行)。
 - 等候弹出菜单或结果列表时，可在最后一步指定观察区域与目标文字。程序在本机检查变化，最后只返回状态和一张图。等待中仍可按 F8 暂停、F9 停止。
@@ -121,7 +200,7 @@ python -X utf8 check_mcp.py --lite
 python -X utf8 check_mcp.py --lite --json
 ```
 
-最后一条命令按当前路径打印 JSON 配置。Codex 可用 `--lite --toml`。将 guidemouse 这一项合并到原有 MCP 设置，重新加载服务即可。请勿覆盖其他服务器配置。默认自检只启动服务并核对 30 个工具，不截图，不发键鼠输入。加 `--panel` 会短暂显示独立指针控制台。
+最后一条命令按当前路径打印 JSON 配置。Codex 可用 `--lite --toml`。将 guidemouse 这一项合并到原有 MCP 设置，重新加载服务即可。请勿覆盖其他服务器配置。默认自检只启动服务并核对 38 个工具，不截图，不发键鼠输入。加 `--panel` 会短暂显示独立指针控制台。
 
 `runtime/GuideMouse.Host.exe` 是 MCP 自动启动的 WPF 渲染进程。直接双击会退出。需要练习画布时，可在 MCP 会话中明确请求独立练习。
 
@@ -134,3 +213,13 @@ python -X utf8 check_mcp.py --lite --json
 5. 用户结束时调用 `stop`。不要在用户按停止后自动重启。使用 `autocad_concentric` 直接建模必须得到单独明确的请求，原生教学用 `autocad_native_circles`。
 
 详见 [工具接口](接口.md)。
+
+## 参加项目
+
+如果遇到指错位置、选错后没提醒、等待过久，欢迎用公开练习文件写出复现步骤。也欢迎贡献能在真实软件里验证的短课。[贡献指南和离线测试](https://github.com/luolandeng/GuideMouse/blob/main/CONTRIBUTING.md)
+
+## 许可证
+
+GuideMouse 本版代码采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）。允许商用和收费分发。分发受协议覆盖的改版时，须保留相关声明，按 GPL 第 3 版授权。分发二进制程序时，须按协议向接收者提供对应源码。
+
+[本版完整源码及构建脚本](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-Source-v4.12.0.zip) · [第三方依赖与录屏说明](THIRD_PARTY.md)

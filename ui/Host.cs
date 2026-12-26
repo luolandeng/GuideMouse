@@ -15,11 +15,13 @@ using System.Windows.Threading;
 
 [assembly:AssemblyTitle("GuideMouse")]
 [assembly:AssemblyProduct("GuideMouse MCP")]
-[assembly:AssemblyVersion("4.5.0.0")]
+[assembly:AssemblyVersion("4.12.0.0")]
 
 sealed class Request
 {
     public long id { get; set; }
+    public long expectedWindow { get; set; }
+    public string expectedTitle { get; set; }
     public long owner { get; set; }
     public int x { get; set; }
     public int y { get; set; }
@@ -37,6 +39,8 @@ sealed class Request
     public string motion { get; set; }
     public bool? compact { get; set; }
     public bool? capture { get; set; }
+    public string cue { get; set; }
+    public Request protect { get; set; }
     public bool? ribbon { get; set; }
     public string op { get; set; }
     public string text { get; set; }
@@ -47,6 +51,7 @@ sealed class Request
     public string button { get; set; }
     public string pointer { get; set; }
     public Request check { get; set; }
+    public string[] labels { get; set; }
     public string label { get; set; }
     public string target { get; set; }
     public string wait_for { get; set; }
@@ -57,7 +62,7 @@ sealed class Request
 
 partial class Guide : FrameworkElement
 {
-    const string VersionTag = "4.5.0";
+    const string VersionTag = "4.12.0";
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 1024 * 256 };
     static readonly Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
     static readonly HashSet<string> jobs =
@@ -65,8 +70,8 @@ partial class Guide : FrameworkElement
                               "type",       "hotkey",       "wait",        "sequence", "guarded", "screenshot",
                               "hover",      "scroll",       "focus",       "find_text",  "sw_plane",
                               "sw_ring",    "cad_start",    "cad_preview", "cad_center", "cad_restore",
-                              "cad_finish", "cad_position", "practice" };
-    readonly System.Threading.Mutex gate = new System.Threading.Mutex(false, @"Local\GuideMouse.Active");
+                              "locate_controls", "ui_probe", "ui_show", "ui_teach", "ui_act", "cad_tools", "cad_caption", "cad_finish", "cad_position", "practice" };
+    System.Threading.Mutex gate;
     readonly Stopwatch sessionClock = new Stopwatch();
     int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
     int currentStep, totalSteps, completed, resumeSerial;
@@ -80,6 +85,30 @@ partial class Guide : FrameworkElement
         editing;
     bool sequence, afterClick, native, virtualOnly;
     string lastReason = "", action = "", phase = "", pauseReason = "";
+    string interruption = "";
+
+    // A guard refused the action. Keep the session, but discard the batch and
+    // any authority derived from a previous field click or window observation.
+    sealed class ActionBlocked : InvalidOperationException
+    {
+        internal readonly string code;
+        internal ActionBlocked(string code, string message) : base(message) { this.code = code; }
+    }
+
+    void InterruptLesson(string code, string reason)
+    {
+        Release();
+        inputTicket = null;
+        observed = popupTarget = default(Surface);
+        visible = physical = dragging = confirming = deferPause = false;
+        card = answer = null;
+        reviewIndex = -1;
+        interruption = code;
+        lastReason = reason;
+        StopVerification("stopped");
+        SetPaused(true, "interrupted");
+        InvalidateVisual();
+    }
     Window layer, bar;
     IntPtr returnWindow;
     Surface observed, front, popupTarget;
@@ -117,6 +146,16 @@ partial class Guide : FrameworkElement
             throw new InvalidOperationException("已有会话。请调整现有设置，或先结束再开始。");
         if (!DesktopReady())
             throw new InvalidOperationException("桌面不可用，请先解锁。");
+        if (gate==null)
+        {
+            string gateName=@"Local\GuideMouse.Active";
+#if QA
+            // Only the non-rendering, input-disabled test pipe has a private lock.
+            // Interactive preview and production must still exclude one another.
+            if(quietTest) gateName=@"Local\GuideMouse.Offline";
+#endif
+            gate=new System.Threading.Mutex(false,gateName);
+        }
         try
         {
             locked = gate.WaitOne(0);
@@ -148,7 +187,7 @@ partial class Guide : FrameworkElement
             ConfigureAppearance(r, true);
             speed = r.speed > 0 ? r.speed : 1;
             fontSize = r.font ?? "normal";
-            lastReason = action = phase = pauseReason = "";
+            interruption = lastReason = action = phase = pauseReason = "";
             returnWindow = GetForegroundWindow();
             observed = front = new Surface(returnWindow);
             var initial = ToDip(Pos());
@@ -185,6 +224,13 @@ partial class Guide : FrameworkElement
                 HwndSource.FromHwnd(H(bar)).AddHook(Hook);
                 var handle = H(bar);
                 panelHotkey = RegisterHotKey(handle, 10, 0x4003, 0x47);
+                if (r.value == "ask" && !shared)
+                {
+                    askKey = RegisterHotKey(handle, 11, 0x4000, 118) ? "F7" :
+                        RegisterHotKey(handle, 11, 0x4003, 81) ? "Ctrl+Alt+Q" : "";
+                    if (askKey == "") throw new InvalidOperationException("提问快捷键被占用。");
+                    ResizeDock(compact);
+                }
                 pauseKey = RegisterHotKey(handle, 8, 0x4000, 119) ? "F8" : "";
                 stopKey = RegisterHotKey(handle, 9, 0x4000, 120) ? "F9" : "";
                 if (stopKey == "")
@@ -210,7 +256,9 @@ partial class Guide : FrameworkElement
     {
         if (!locked)
             return;
+        interruption = "";
         lastReason = reason;
+        StopVerification("stopped");
         stopped = true;
         paused = false;
         deferPause = false;
@@ -236,6 +284,7 @@ partial class Guide : FrameworkElement
             Release();
             ResetInk();
             ResetPanel();
+            ClearInspector();
             if (lesson != null && lesson.IsVisible)
             {
                 lesson.Topmost = false;
@@ -297,7 +346,7 @@ partial class Guide : FrameworkElement
     {
         if (!locked || front.window == IntPtr.Zero || bar == null)
             return false;
-        var fg = GetForegroundWindow();
+        var fg = inspectionCard!=null && card==inspectionCard ? InspectionWindow() : GetForegroundWindow();
         if (fg == IntPtr.Zero || fg == H(bar) || fg == front.window)
             return false;
         if (shared && GetAncestor(fg, 3) == front.window)
@@ -322,10 +371,17 @@ partial class Guide : FrameworkElement
                 throw new OperationCanceledException("练习窗口已最小化。");
             return;
         }
+        if (courseRequest != null)
+        {
+            var title = new StringBuilder(1025);
+            GetWindowText(fg, title, title.Capacity);
+            if (fg.ToInt64() != courseRequest.expectedWindow || title.ToString() != courseRequest.expectedTitle)
+                throw new ActionBlocked("window", "教学窗口或文档已切换，请核对当前进度。");
+        }
         if (sequence && !observed.Matches(fg, false))
-            throw new InvalidOperationException("窗口已切换或移动，已取消后续步骤。");
+            throw new ActionBlocked("window", "窗口已切换或移动，已取消后续步骤。");
         if (!afterClick && !front.Matches(fg, false))
-            throw new InvalidOperationException("前台窗口已变化，请重新定位。");
+            throw new ActionBlocked("window", "前台窗口已变化，请重新定位。");
     }
     void Guard(Point p, IntPtr expected)
     {
@@ -336,11 +392,11 @@ partial class Guide : FrameworkElement
                          !native;
         if (expected == IntPtr.Zero || expected == H(bar) || expected == H(layer) ||
             (actual != expected && !samePopup))
-            throw new InvalidOperationException("目标已被遮挡或切换。");
+            throw new ActionBlocked("target", "目标已被遮挡或切换。");
         if (popupTarget.window != IntPtr.Zero && !samePopup)
-            throw new InvalidOperationException("弹出面板已经改变，已取消本次操作。");
+            throw new ActionBlocked("target", "弹出面板已经改变，已取消本次操作。");
     }
-    async Task<System.Drawing.Bitmap> Grab(System.Drawing.Rectangle clip, Surface snapshot)
+    async Task<System.Drawing.Bitmap> Grab(System.Drawing.Rectangle clip, Surface snapshot, bool inspectionOnly=false)
     {
 #if QA
         if (quietTest && fixtureFolder != null)
@@ -376,8 +432,8 @@ partial class Guide : FrameworkElement
                         CheckStop();
                     }
                 }
-                if (!snapshot.Matches(GetForegroundWindow(), false))
-                    throw new InvalidOperationException("截图期间前台窗口已变化。");
+                if (!snapshot.Matches(inspectionOnly ? InspectionWindow() : GetForegroundWindow(), false))
+                    throw new ActionBlocked("window", "截图期间前台窗口已变化。");
                 using (var g = System.Drawing.Graphics.FromImage(bitmap))
                     g.CopyFromScreen(clip.X, clip.Y, 0, 0, bitmap.Size);
             }
@@ -420,7 +476,7 @@ partial class Guide : FrameworkElement
             {
                 await RespectPause();
                 if (!snapshot.Matches(GetForegroundWindow(), false))
-                    throw new InvalidOperationException("请先核对窗口，再重新观察。");
+                    throw new ActionBlocked("window", "请先核对窗口，再重新观察。");
             }
             using (var bitmap = r.wait_for == null ? await Grab(CaptureArea(r), snapshot)
                                                     : await Observe(r, snapshot, baseline))
@@ -440,14 +496,22 @@ partial class Guide : FrameworkElement
                 if (r.wait_for != null && (paused || editing || sampleSerial != resumeSerial))
                     continue;
                 if (!snapshot.Matches(GetForegroundWindow(), false))
-                    throw new InvalidOperationException("界面已切换，已丢弃过期截图。");
+                    throw new ActionBlocked("window", "界面已切换，已丢弃过期截图。");
                 observed = snapshot;
                 return result;
             }
         }
     }
 
+    Request courseRequest;
     async Task<string> Perform(Request r)
+    {
+        courseRequest = r.expectedWindow == 0 ? null : r;
+        try { return await PerformBound(r); }
+        finally { courseRequest = null; }
+    }
+
+    async Task<string> PerformBound(Request r)
     {
         observation = null;
         bool gated = r.op == "guarded";
@@ -481,14 +545,29 @@ partial class Guide : FrameworkElement
             return await Capture(r);
         }
         CheckStop();
+        if (r.op == "ui_probe" || r.op == "ui_show" || r.op=="ui_teach" || r.op=="ui_act")
+        {
+            await InspectInterface(r);
+            return null;
+        }
         if (r.op == "find_text" || r.op == "sw_plane" || r.op == "sw_ring")
         {
             await LocateLabel(r);
             return null;
         }
+        if (r.op == "locate_controls")
+        {
+            await LocateControls(r);
+            return null;
+        }
+        if (r.op == "cad_tools")
+        {
+            await ReadRibbon(r);
+            return null;
+        }
         if (r.op == "focus")
         {
-            await FocusApplication(r.value, r.seconds);
+            await FocusApplication(r.value, r.seconds, r.title,r.owner);
             return null;
         }
         if (r.op == "sequence")
@@ -554,7 +633,9 @@ partial class Guide : FrameworkElement
         }
         if (r.op == "stop")
         {
-            Stop("已停止");
+            Stop(r.value == "client_cancelled" ? "客户端取消调用，教学已停止。"
+                 : r.value == "control_failure" ? "状态通道异常，教学已停止。"
+                 : "已停止");
             return;
         }
         CheckStop();
@@ -562,6 +643,23 @@ partial class Guide : FrameworkElement
         {
         case "pause":
             SetPaused(true, "user");
+            break;
+        case "ask_status":
+            if (askKey!="" && askSerial==r.owner && !paused && !stopped && !editing)
+            {
+                if (r.capture==false)
+                {
+                    visible=false;
+                    InvalidateVisual();
+                }
+                Flash(r.text);
+            }
+            break;
+        case "interrupt":
+            if (busy || down || r.owner != epoch)
+                throw new ArgumentException("当前教学步骤或会话已变更。");
+            if (interruption == "")
+                InterruptLesson("cad_check", "CAD 状态需核对，后续输入已取消。");
             break;
         case "takeover":
             if (!paused)
@@ -650,8 +748,14 @@ partial class Guide : FrameworkElement
                     throw new InvalidOperationException("Not allowed offline.");
                 if (busy)
                     throw new InvalidOperationException("上一动作仍在进行，本次请求未执行。");
+                if (interruption != "" && (r.op != "screenshot" || r.wait_for != null))
+                    throw new ArgumentException("上一步已取消，请先核对画面。解除暂停不会重放操作。");
                 executing = busy = true;
-                completed = 0;
+                if (interruption == "") completed = 0;
+#if QA
+                if (quietTest && r.op == "wait" && r.cue == "qa_block")
+                    throw new ActionBlocked("snap", "指定位置没有出现绿色捕捉标记，已取消点击。");
+#endif
                 png = await Perform(r);
             }
             else
@@ -664,9 +768,17 @@ partial class Guide : FrameworkElement
             {
                 if (sequence)
                     error += " 已完成 " + completed + " 步。";
-                error += "请检查画面，不要自动重试。";
-                if (!stopped)
-                    Stop(ex.Message);
+                var blocked = ex as ActionBlocked;
+                if (!stopped && blocked != null)
+                {
+                    InterruptLesson(blocked.code, ex.Message);
+                    error += "控制台仍在线。核对画面后再继续，本次操作不会重放。";
+                }
+                else
+                {
+                    error += "请检查画面，不要自动重试。";
+                    if (!stopped) Stop(ex.Message);
+                }
             }
         }
         finally
@@ -704,6 +816,7 @@ partial class Guide : FrameworkElement
                              resume_token = resumeSerial,
                              pause_pending = deferPause,
                              pause_reason = pauseReason,
+                             interruption = interruption,
                              feedback = feedback,
                              note_id = noteId,
                              notes = notes.ToArray(),
@@ -728,12 +841,29 @@ partial class Guide : FrameworkElement
                              pause_key = pauseKey,
                              stop_key = stopKey,
                              panel_key = panelHotkey ? "Ctrl+Alt+G" : "",
+                             ask_key = askKey,
+                             ask_id = askSerial,
+                             ui_review = verifying==null ? latestReview : verifying.Export(),
                              appearance = night ? "dark" : "light",
                              reduced_motion = lessMotion,
                              panel = locked ? H(bar).ToInt64() : 0,
                              elapsed_ms = sessionClock.ElapsedMilliseconds,
                              session = epoch };
             var body = json.Serialize(data);
+            if (id == inspectionId && inspection != null)
+            {
+                var extra = json.Deserialize<Dictionary<string, object>>(body);
+                extra["interface"] = inspection;
+                body = json.Serialize(extra);
+                inspection = null;
+            }
+            if (id == ribbonRequest && ribbonHits != null)
+            {
+                var extra = json.Deserialize<Dictionary<string, object>>(body);
+                extra["tools"] = ribbonHits;
+                body = json.Serialize(extra);
+                ribbonHits = null;
+            }
             if (id == labelRequest && locations != null)
             {
                 var buffer = json.Deserialize<Dictionary<string, object>>(body);

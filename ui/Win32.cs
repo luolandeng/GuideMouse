@@ -31,6 +31,20 @@ partial class Guide
     [DllImport(U)]
     static extern IntPtr GetAncestor(IntPtr h, int flags);
     [DllImport(U)]
+    static extern bool IsChild(IntPtr parent, IntPtr child);
+
+    // Read-only probes follow a genuine WS_CHILD to its GA_ROOT, even if
+    // another process renders the toolbar. Never follow an owned dialog or
+    // weaken the exact foreground/focus checks for mouse and keyboard input.
+    IntPtr InspectionWindow()
+    {
+        var active=GetForegroundWindow();
+        if(shared || active==IntPtr.Zero || (GetWindowLong(active,-16)&0x40000000)==0)
+            return active;
+        var root=GetAncestor(active,2);
+        return root!=IntPtr.Zero && IsChild(root,active) ? root : IntPtr.Zero;
+    }
+    [DllImport(U)]
     static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
     [DllImport(U)]
     static extern int SetWindowLong(IntPtr h, int n, int style);
@@ -185,11 +199,30 @@ partial class Guide
             throw new InvalidOperationException("系统拒绝了鼠标输入。请确认窗口权限。");
     }
 
-    void MoveSystem(Point dest)
+    void MoveSystem(Point dest, bool transit = false)
     {
         Validate(dest);
-        if (!SetCursorPos((int)dest.X, (int)dest.Y) || (Pos() - dest).Length > 2)
-            throw new InvalidOperationException("系统指针定位失败，已停止。");
+        if (!SetCursorPos((int)dest.X, (int)dest.Y))
+            throw new InvalidOperationException("Windows 未接受指针移动，已停止。");
+        // Allow for delayed position readback. Never issue another movement
+        // to override the operator. Keep drag and ordinary input checks strict.
+        if (native && !down)
+            for (int i = 0; i < 3 && (Pos() - dest).Length > 2; i++)
+                System.Threading.Thread.Sleep(5);
+        var drift = (Pos() - dest).Length;
+        if (transit && native && !down)
+        {
+            // Same threshold as Travel's next frame. Final placement and every
+            // press remain strict. Give a larger displacement back to the user.
+            if (drift > 6)
+            {
+                SetPaused(true, "takeover");
+                Flash("鼠标位置有变化。确认后点继续，重新定位。");
+            }
+            return;
+        }
+        if (drift > 2)
+            throw new ActionBlocked("pointer", "系统指针与目标不符，未发送点击。");
     }
 
     static void VerifyHandsFree()

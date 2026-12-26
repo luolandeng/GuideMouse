@@ -23,7 +23,7 @@ def registration(config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agy", help="Path to agy.exe if it is not on PATH")
-    parser.add_argument("--lite", action="store_true", help="Register 8 tools instead of 30")
+    parser.add_argument("--lite", action="store_true", help="Register 15 tools instead of 38")
     parser.add_argument("--check", action="store_true", help="Test local build and preview changes only")
     args = parser.parse_args()
     agy = shutil.which(args.agy or "agy")

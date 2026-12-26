@@ -70,6 +70,7 @@ async def lifecycle():
             raise AssertionError("cancellation ignored")
         await controller.finish_stop()
         assert not r.request("status")["active"] and controller.task is None
+        assert "客户端取消" in r.request("status")["reason"]
         print("PASS cancellation drains in-flight result", flush=True)
         r.request("start")
         # Simulate a long-running lesson detaching from a client's short tool timeout.

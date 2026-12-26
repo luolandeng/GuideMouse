@@ -33,7 +33,7 @@ def archive(path: Path, prefix: str, entries: dict[str, Path]):
                 member_data[key] = b"".join(
                     line
                     for line in member_data[key].splitlines(keepends=True)
-                    if b"](docs/demo.gif)" not in line
+                    if not any(item in line for item in (b"](docs/demo.gif)", b"](docs/wps.gif)"))
                 )
     checks = {key: hashlib.sha256(value).hexdigest() for key, value in member_data.items()}
     tmp = path.with_suffix(".building")
@@ -67,11 +67,16 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
             "README.md",
             "README.en.md",
             "ADAPTERS.md",
+            "LICENSE",
             "THIRD_PARTY.md",
             "docs/validation.md",
             "setup.ps1",
             "接口.md",
             "server.py",
+            "ask_here.py",
+            "Ask-GuideMouse.cmd",
+            "teach_here.py",
+            "Teach-GuideMouse.cmd",
             "check_mcp.py",
             "install_antigravity.py",
             "mcp-example.json",
@@ -91,10 +96,12 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
         common
         | web
         | sources("docs/demo.gif")
+        | sources("docs/wps.gif")
         | {
             name: ROOT / name
             for name in [
                 "开发说明.md",
+                "CONTRIBUTING.md",
                 "build.ps1",
                 ".clang-format",
                 "pyproject.toml",
@@ -109,6 +116,7 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
         "tools/*.py",
         "tools/*.cs",
         "tests/*.py",
+        "tests/*.mjs",
         "replay/*.html",
         "replay/*.js",
         "replay/*.css",
@@ -123,13 +131,17 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
                 raise ValueError(name)
             code["replay/media/" + name] = folder / name
     archive(
-        out / "GuideMouse-Web-v4.5.zip",
+        out / "GuideMouse-Web-v4.12.0.zip",
         "GuideMouse-Web",
-        web | sources("ADAPTERS.md") | sources("THIRD_PARTY.md") | sources("adapters/*.py"),
+        web
+        | sources("ADAPTERS.md")
+        | sources("LICENSE")
+        | sources("THIRD_PARTY.md")
+        | sources("adapters/*.py"),
     )
-    archive(out / "GuideMouse-MCP-v4.5.zip", "GuideMouse-MCP", package)
+    archive(out / "GuideMouse-MCP-v4.12.0.zip", "GuideMouse-MCP", package)
     label = "源码含实录" if include_media else "源码"
-    archive(out / f"GuideMouse-v4.5-{label}.zip", "GuideMouse-source", code)
+    archive(out / f"GuideMouse-v4.12.0-{label}.zip", "GuideMouse-source", code)
 
 
 if __name__ == "__main__":

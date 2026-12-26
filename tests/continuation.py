@@ -114,7 +114,44 @@ async def test(image, interrupt):
             fixture.go.set()
 
 
+async def detached_course():
+    fixture = Fixture()
+    cid = "a" * 32
+
+    async def text(name, **kw):
+        return json.loads(first(await server.mcp.call_tool(name, kw)).text)
+
+    def run_course(fn, opts):
+        assert opts["course_id"] == cid
+        return fixture.request("sequence")
+
+    with (
+        patch.object(server, "request", fixture.request),
+        patch.object(bridge, "request", fixture.request),
+        patch.object(server.renderer, "exclusive", run_course),
+    ):
+        try:
+            result = await text("course", action="resume", course_id=cid, ticket="temporary")
+            assert result["pending"] and result["course_id"] == cid
+            assert (await text("status"))["course_id"] == cid
+            await text("resume")
+            await asyncio.wait_for(asyncio.shield(bridge.pending.task), 2)
+            try:
+                await text("start")
+            except Exception as exc:
+                assert "lesson_result" in str(exc), str(exc)
+            else:
+                raise AssertionError("Restart discarded an uncollected course result")
+            assert (await text("lesson_result"))["completed"] == 3
+            assert "course_id" not in await text("status")
+            assert fixture.count == 1
+            print("PASS detached course identifies plan and survives premature start")
+        finally:
+            fixture.go.set()
+
+
 async def main():
+    await detached_course()
     for image in [True, False]:
         for stop in [True, False]:
             await test(image, stop)

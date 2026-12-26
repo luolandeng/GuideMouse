@@ -91,7 +91,7 @@ partial class Guide
             return OcrEngine.TryCreateFromLanguage(new Language("en-US"));
         return OcrEngine.TryCreateFromUserProfileLanguages();
     }
-    static async Task<List<Hit>> ReadLabels(Bitmap source, Rectangle clip, string phrase, OcrEngine engine, int timeoutMs = 5000, bool nativeScale = false)
+    static async Task<List<Hit>> ReadLabels(Bitmap source, Rectangle clip, string phrase, OcrEngine engine, int timeoutMs = 5000, bool nativeScale = false, Action<string> singleCaption = null, bool wholeLabel=false, Action<int,int,string> isolatedLine=null)
     {
         int size = Math.Max(source.Width, source.Height);
         if (size > OcrEngine.MaxImageDimension)
@@ -136,12 +136,31 @@ partial class Guide
                     await Task.Delay(10);
                 }
                 var document = job.GetResults();
+                if(isolatedLine!=null)
+                {
+                    // The only caller passes an in-memory stack of isolated
+                    // toolbar captions. Text between buttons is never included.
+                    foreach(var line in document.Lines)
+                    {
+                        if(line.Words.Count==0)continue;
+                        var top=line.Words.Min(x=>x.BoundingRect.Top);
+                        var bottom=line.Words.Max(x=>x.BoundingRect.Bottom);
+                        isolatedLine((int)(top/factor),(int)Math.Ceiling(bottom/factor),line.Text);
+                    }
+                    return hits;
+                }
+                if (singleCaption != null)
+                {
+                    if (document.Lines.Count == 1) singleCaption(document.Lines[0].Text);
+                    return hits;
+                }
                 foreach (var row in document.Lines)
                 {
                     var words = row.Words;
                     for (int i = 0; i < words.Count; i++)
                     {
                         var first = words[i].BoundingRect;
+                        if(wholeLabel && i>0 && first.Left-words[i-1].BoundingRect.Right<first.Height*.62) continue;
                         double l = first.Left, t = first.Top, r = first.Right, b = first.Bottom;
                         string part = "";
                         for (int j = i; j < words.Count; j++)
@@ -156,7 +175,8 @@ partial class Guide
                             part += Simple(words[j].Text);
                             if (part.Length >= needle.Length)
                             {
-                                if (part == needle)
+                                if (part == needle && (!wholeLabel || j+1==words.Count ||
+                                    words[j+1].BoundingRect.Left-box.Right>=box.Height*.62))
                                 {
                                     hits.Add(new Hit(clip.X + (int)(l / factor), clip.Y + (int)(t / factor),
                                                      clip.X + (int)Math.Ceiling(r / factor),

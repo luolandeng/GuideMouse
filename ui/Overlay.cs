@@ -71,9 +71,10 @@ partial class Guide
     sealed class Card
     {
         public Point at;
-        public string title, body, keys, icon;
+        public string title, body, keys, icon, cue;
         public int step, total;
         public Rect reserve = Rect.Empty;
+        public Rect focusFrame = Rect.Empty;
         public Card(Point p, string heading, string text, string shortcut, string symbol, int current,
                     int count)
         {
@@ -193,6 +194,14 @@ partial class Guide
         double best = double.PositiveInfinity;
         Rect result = Rect.Empty, dock = bar == null ? Rect.Empty : DockRect();
         Rect workArea = new Rect(0, 0, wide, tall);
+        if (card != null && (card == inspectionCard || actionTarget!=null))
+        {
+            var bounds = actionTarget!=null ? front.rect : presentation.rect;
+            var owner = Rect.Intersect(workArea, new Rect(ToDip(new Point(bounds.x,bounds.y)),
+                ToDip(new Point(bounds.right,bounds.bottom))));
+            if (owner.Contains(at) && owner.Width > w + 2*pad && owner.Height > h + 2*pad)
+                workArea = owner;
+        }
         if (lesson != null && lesson.IsVisible)
         {
             var surface = lesson.Content as FrameworkElement;
@@ -290,7 +299,7 @@ partial class Guide
     {
         // Standard Win32 tips and SOLIDWORKS' animated balloons can appear a moment
         // after the cursor has landed. Reserve the real rectangle while this card lives.
-        if (!physical || !visible || card == null || !card.reserve.IsEmpty || reviewIndex >= 0 ||
+        if (!physical || !visible || card == null || reviewIndex >= 0 ||
             answer != null)
             return;
         if (front.window != GetForegroundWindow() || dragging || down)
@@ -306,7 +315,8 @@ partial class Guide
                 return true;
             GetClassName(h, label, label.Capacity);
             var kind = label.ToString();
-            if (kind != "swBalloonTip" && kind != "tooltips_class32")
+            if (kind != "swBalloonTip" && kind != "tooltips_class32" &&
+                !(kind.StartsWith("HwndWrapper") && source.cue == "tool"))
                 return true;
             Bounds box;
             if (!GetWindowRect(h, out box) || box.right <= box.x || box.bottom <= box.y)
@@ -315,8 +325,12 @@ partial class Guide
             if (!area.IntersectsWith(new Rect(source.at.X - 76, source.at.Y - 76, 152, 152)))
                 return true;
             area.Inflate(5, 5);
-            source.reserve = area;
-            InvalidateVisual();
+            if (area.Width > wide * .65 || area.Height > tall * .7) return true;
+            if (!source.reserve.Contains(area))
+            {
+                source.reserve.Union(area);
+                InvalidateVisual();
+            }
             return false;
         }, IntPtr.Zero);
     }
@@ -368,6 +382,7 @@ partial class Guide
         double h = Math.Ceiling(body.Height + 68);
         var at = c.at;
         var r = Place(at, w, h, native || physical, replay ? Rect.Empty : c.reserve);
+        lastCardRect=r;
         double x = r.Left, y = r.Top;
         double factor = r.Width / w;
         at = new Point(x + (at.X - x) / factor, y + (at.Y - y) / factor);
@@ -522,9 +537,17 @@ partial class Guide
                 g.DrawLine(fine, from, tip);
             g.DrawEllipse(activeBlue, rim, from, 3.5, 3.5);
         }
+        bool quiet = card != null && (card.cue == "snap" || card.cue == "read");
+        if (quiet) g.PushOpacity(card.cue == "read" ? .09 : .14);
         var radius = down ? 12 : native ? 15 : 16;
-        g.DrawEllipse(focusBrush, rim, tip, radius + 1, radius + 1);
-        g.DrawEllipse(null, right ? ringReverse : ringEdge, tip, radius, radius);
+        bool tab=card!=null && card==inspectionCard && !card.focusFrame.IsEmpty && !native && !down;
+        if(tab)
+            g.DrawRoundedRectangle(null,ringEdge,card.focusFrame,7,7);
+        else
+        {
+            g.DrawEllipse(focusBrush, rim, tip, radius + 1, radius + 1);
+            g.DrawEllipse(null, right ? ringReverse : ringEdge, tip, radius, radius);
+        }
         if (ring >= 0 && !lessMotion)
         {
             g.PushOpacity(Math.Max(0, 1 - ring));
@@ -532,11 +555,18 @@ partial class Guide
             g.DrawEllipse(null, right ? ringReverse : line, tip, wave, wave);
             g.Pop();
         }
+        if (quiet) g.Pop();
         if (!physical && !native)
         {
-            g.PushTransform(new TranslateTransform(tip.X, tip.Y));
+            // Leave the small glyph readable under the virtual teaching ring.
+            // The actual pointer and every physical action keep their exact hotspot.
+            bool beside=card!=null && card==inspectionCard && !down &&
+                !card.reserve.IsEmpty && card.reserve.Width<98 && card.reserve.Height<80;
+            double inset=tab?Math.Min(16,card.focusFrame.Width*.28):beside?radius*.69:0;
+            g.PushTransform(new TranslateTransform(tip.X+(tip.X>wide-39?-inset:inset),
+                tab?card.focusFrame.Bottom+1:tip.Y+(tip.Y>tall-41?-inset:inset)));
             // Flip only the cursor body when an edge would cut it off. The hotspot never moves.
-            g.PushTransform(new ScaleTransform(tip.X > wide - 29 ? -1 : 1, tip.Y > tall - 31 ? -1 : 1));
+            g.PushTransform(new ScaleTransform(tip.X > wide - 29-inset ? -1 : 1, tip.Y > tall - 31-inset ? -1 : 1));
             if (down)
                 g.PushTransform(new ScaleTransform(.86, .86));
             g.PushTransform(new TranslateTransform(1.4, 2));

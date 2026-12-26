@@ -32,15 +32,15 @@ async def run():
     async with stdio_client(params) as (r, w), ClientSession(r, w) as c:
         await c.initialize()
         names = [t.name for t in (await c.list_tools()).tools]
-        assert len(set(names)) == len(names) == 30, names
-        passed("stdio init + 30 tools")
+        assert len(set(names)) == len(names) == 38, names
+        passed("stdio init + 38 tools")
 
-        async def call(name, expect_error=False, **kw):
-            result = await asyncio.wait_for(c.call_tool(name, kw), timeout=12)
+        async def call(tool_name, expect_error=False, **kw):
+            result = await asyncio.wait_for(c.call_tool(tool_name, kw), timeout=12)
             if expect_error:
-                assert result.isError, (name, "expected error")
+                assert result.isError, (tool_name, "expected error")
                 return result.content[0].text
-            assert not result.isError, (name, str(result.content)[:300])
+            assert not result.isError, (tool_name, str(result.content)[:300])
             if result.content[0].type == "image":
                 return base64.b64decode(result.content[0].data)
             return json.loads(result.content[0].text)
@@ -69,6 +69,18 @@ async def run():
             assert (await call("status"))["active"]
             await call("move", True, x=1, y=1, text="  ")
             await call("move", True, x=-10, y=10, text="测试")
+            leaked = '新建。</text>\\n<｜｜DSML｜｜ parameter name="seconds" string="false">1.2'
+            for op, args in [
+                ("click", dict(x=68, y=18, text=leaked)),
+                ("type", dict(value="<||DSML|| parameter>", text="输入")),
+                (
+                    "course",
+                    dict(action="new", name="invalid", steps=[dict(op="click", x=1, y=2, text=leaked)]),
+                ),
+                ("sequence", dict(steps=[dict(op="fill", x=10, y=20, value=leaked, text="测试")])),
+            ]:
+                assert "Malformed tool markup" in await call(op, True, **args)
+            passed("corrupt tool call markup rejected before dispatch")
             await call("type", True, value="x\n", text="测试")
             await call("sequence", True, steps=[])
             await call("sequence", True, steps=[dict(op="click", **point)] * 13)

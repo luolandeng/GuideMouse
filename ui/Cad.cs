@@ -11,6 +11,23 @@ partial class Guide
     [System.Runtime.InteropServices.DllImport(U, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
 
+    bool IsMovingCadTip(IntPtr popup, Point destination)
+    {
+        // Only defer the pre-travel hit test for AutoCAD's own moving input hint.
+        // The subsequent EnsurePoint and Press checks still require the canvas itself.
+        if (popup == IntPtr.Zero || popup == front.window || GetAncestor(popup, 3) != front.window ||
+            WindowCaption(popup) != "CAcDynInputWndControl" ||
+            !WindowCaption(front.window).StartsWith("Autodesk AutoCAD", StringComparison.OrdinalIgnoreCase))
+            return false;
+        uint pid;
+        GetWindowThreadProcessId(popup, out pid);
+        Bounds rect;
+        var mdi = FindWindowEx(front.window, IntPtr.Zero, "MDIClient", null);
+        return pid == front.pid && mdi != IntPtr.Zero && GetWindowRect(mdi, out rect) &&
+               destination.X >= rect.x && destination.X < rect.right &&
+               destination.Y >= rect.y && destination.Y < rect.bottom;
+    }
+
     void FitCadDock(IntPtr target)
     {
         if (quietTest || !shared || bar == null || target == IntPtr.Zero)
@@ -86,7 +103,7 @@ partial class Guide
     async Task CadGlide(Request r)
     {
         if (!shared || r.owner == 0 || front.window != new IntPtr(r.owner))
-            throw new InvalidOperationException("需要前台 CAD 和系统鼠标模式。");
+            throw new ActionBlocked("focus", "需要前台 CAD 和系统鼠标模式。");
         native = physical = true;
         virtualOnly = false;
         hiddenBySwitch = false;
@@ -108,19 +125,38 @@ partial class Guide
             ReserveCadCommandLine(r.floor);
             var zone = new Rect(ToDip(dest), new Size(1, 1));
             zone.Inflate(134, 76);
+            zone.Union(Protected(r));
             Avoid(zone);
             await Task.Delay(22);
-            Guard(dest, front.window);
+            // Dynamic input can sit exactly over the NEXT point of a short line.
+            // It follows a hover. Allow that move within this CAD process only and
+            // still require the unobstructed main window immediately before pressing.
+            var target = Target(dest);
+            uint pid;
+            GetWindowThreadProcessId(target, out pid);
+            Bounds client;
+            if (target == front.window || target == IntPtr.Zero || pid != front.pid ||
+                !AutoCad(front.window) || r.cue == "tool" ||
+                !GetWindowRect(FindWindowEx(front.window, IntPtr.Zero, "MDIClient", null), out client) ||
+                dest.X < client.x || dest.X >= client.right || dest.Y < client.y || dest.Y >= client.bottom)
+                Guard(dest, front.window);
             int serial = resumeSerial;
-            await Travel(ToDip(dest), true, preview ? 1110 : 0, preview);
+            await Travel(ToDip(dest), true, preview ? 610 : 0, preview || r.cue == "trace");
+            if (target != front.window)
+            {
+                await Task.Delay(85);
+                Guard(dest, front.window);
+            }
             if (place)
                 return;
             var title = First(r.title, center    ? "指定圆心"
                                        : preview ? "指定半径"
                                        : finish  ? "核对图形"
                                                  : "启动圆命令");
-            string icon = center ? "target" : preview ? "measure" : finish ? "done" : "keys";
+            string icon = r.cue == "tool" ? "click" : center ? "target" : preview ? "measure" : finish ? "done" : "keys";
             var caption = new Card(tip, title, r.text, r.keys, icon, currentStep, totalSteps);
+            ProtectLesson(caption, r);
+            if (r.cue == "snap") await ConfirmMarker(new Point(r.x2, r.y2));
             if (finish && r.x2 > 0)
             {
                 double radius = (r.x2 + 5) / scale;
@@ -130,12 +166,28 @@ partial class Guide
             if (finish)
                 return;
             await EnsurePoint(dest, serial);
+            if (r.op == "cad_caption")
+            {
+                if (!AutoCad(front.window) || front.focus != new IntPtr(r.x2))
+                    throw new ActionBlocked("focus", "文字编辑区已切换。");
+                await TypeText("阶梯轴    A3    1:1    mm", null);
+                return;
+            }
             if (center)
             {
+                if (r.cue == "snap" && !MarkerAt(new Point(r.x2, r.y2)))
+                    throw new ActionBlocked("snap", "捕捉标记已改变，未点击。");
                 phase = "press";
                 Press();
                 await Task.Delay(66);
                 Release();
+                if (r.cue == "editor")
+                {
+                    // The in-place editor briefly takes focus. No input while switching.
+                    await Task.Delay(450);
+                    CheckStop();
+                    return;
+                }
                 Check();
                 await Wave(190);
             }
@@ -144,8 +196,11 @@ partial class Guide
         {
             Release();
             ring = -1;
-            visible = false;
-            card = null;
+            if (!preview || stopped)
+            {
+                visible = false;
+                card = null;
+            }
             InvalidateVisual();
         }
     }

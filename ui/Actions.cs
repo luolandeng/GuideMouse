@@ -39,6 +39,7 @@ partial class Guide
             return;
         if (String.IsNullOrWhiteSpace(r.text))
             throw new ArgumentException("讲解内容不能为空。");
+        if (r.protect != null) Protected(r);
         if (IsPoint(r.op))
             Validate(new Point(r.x, r.y));
         if (r.op == "drag" || r.op == "highlight")
@@ -108,7 +109,7 @@ partial class Guide
         AddCard(value);
         int serial = resumeSerial;
         double reading =
-            seconds > 0 ? 1000 * seconds : Math.Max(900, 300 + value.body.Sum(ch => ch < 128 ? 46 : 83));
+            seconds > 0 ? 1000 * seconds : ReadingTime(value);
         bool rapid = fast && !native && !practicing && !manual;
         if (rapid)
             reading = Math.Min(reading, 680);
@@ -157,7 +158,7 @@ partial class Guide
             }
             var last = Physical(start);
             int serial = resumeSerial;
-            double time = duration > 0 ? duration : Math.Min(760, 160 + Math.Sqrt(distance) * 17);
+            double time = duration > 0 ? duration : Math.Min(655, 146 + Math.Sqrt(distance) * 14.6);
             if (distance < 80)
                 time = Math.Min(time, 185 + distance * .8);
             double bend = straight || lessMotion ? 0 : Math.Min(17, Math.Max(0, distance - 160) * .037);
@@ -184,7 +185,7 @@ partial class Guide
                           if (real)
                           {
                               last = Physical(tip);
-                              MoveSystem(last);
+                              MoveSystem(last, f < 1);
                           }
                       });
             moved = real && serial != resumeSerial;
@@ -206,7 +207,7 @@ partial class Guide
             await Animate(80);
         }
         if ((Pos() - p).Length > 2.5)
-            throw new OperationCanceledException("已手动移动指针，取消本次操作。");
+            throw new ActionBlocked("pointer", "已手动移动指针，取消本次操作。");
         VerifyHandsFree();
         Guard(p, front.window);
     }
@@ -270,6 +271,8 @@ partial class Guide
                 if (drag)
                     Guard(q, front.window);
                 Press();
+                if (actionTarget!=null && verifying!=null && verifying.clicking)
+                    verifying.clicked=true;
             }
             else
             {
@@ -302,7 +305,7 @@ partial class Guide
                                       if (physical)
                                       {
                                           last = Physical(tip);
-                                          MoveSystem(last);
+                                          MoveSystem(last, f < 1);
                                       }
                                       else if (practicing)
                                           UpdatePracticeCircle();
@@ -374,9 +377,9 @@ partial class Guide
         bool wheel = r.op == "scroll";
         bool sends = shared && (fill || key || drag || click || hover || wheel);
         if (sends && !observed.Matches(current, key))
-            throw new InvalidOperationException("前台窗口、位置或输入焦点发生了变化，请先核对。");
+            throw new ActionBlocked("focus", "前台窗口、位置或输入焦点发生了变化，请先核对。");
         if (sends && current == H(bar))
-            throw new InvalidOperationException("焦点仍在教学面板。");
+            throw new ActionBlocked("focus", "焦点仍在教学面板。");
         Point p = (key || r.op == "explain") ? Physical(tip) : new Point(r.x, r.y);
         Point q = new Point(r.x2, r.y2);
         Validate(p);
@@ -392,6 +395,7 @@ partial class Guide
         var dest = ToDip(p);
         var zone = new Rect(dest, drag || r.op == "highlight" ? ToDip(q) : dest);
         zone.Inflate(29, 28);
+        zone.Union(Protected(r));
         Avoid(zone);
         await Task.Delay(21);
         Check();
@@ -401,10 +405,14 @@ partial class Guide
             // SolidWorks and several ribbon-based applications host their welcome cards
             // in an owned, non-activating popup. Bind to that exact popup for one click.
             var under = Target(p);
-            if (click && !sequence && under != IntPtr.Zero && under != front.window &&
-                GetAncestor(under, 3) == front.window)
-                popupTarget = new Surface(under);
-            Guard(p, front.window);
+            bool movingTip = click && IsMovingCadTip(under, p);
+            if (!movingTip)
+            {
+                if (click && !sequence && under != IntPtr.Zero && under != front.window &&
+                    GetAncestor(under, 3) == front.window)
+                    popupTarget = new Surface(under);
+                Guard(p, front.window);
+            }
             if (drag)
                 Guard(q, front.window);
         }
@@ -439,10 +447,12 @@ partial class Guide
                   : r.op == "type" && !shared && r.value.Length < 17 ? r.value
                                                                      : "";
         var caption = new Card(tip, First(r.title, title), r.text, tag, icon, currentStep, totalSteps);
-        // On SW's top ribbon the animated native tooltip opens just below the icon.
-        // Reserve it from the very first frame so the learner can read both at once.
-        if (r.ribbon == true && sends)
-            caption.reserve = new Rect(tip.X - 14, tip.Y + 12, 346, 257);
+        ProtectLesson(caption, r);
+        if (physical && r.cue == null && (hover || click) && caption.cue != "tool" && AutoCad(current))
+        {
+            await Animate(85);
+            if (MarkerAt(p)) caption.cue = "snap";
+        }
         await Explain(caption, r.seconds, true);
         if (sends && hover)
             await EnsurePoint(p, serial);
@@ -496,13 +506,18 @@ partial class Guide
                 await EnsurePoint(p, serial);
                 if (drag)
                     Guard(q, front.window);
+                if (actionTarget!=null)
+                {
+                    await ConfirmClickTarget();
+                    await EnsurePoint(p,serial);
+                }
             }
             if (r.target != null)
             {
                 await VerifyClickTarget(r);
                 Check();
                 if (sends && (Pos() - p).Length > 3)
-                    throw new OperationCanceledException("指针位置变化，未点击。");
+                    throw new ActionBlocked("pointer", "指针位置变化，未点击。");
             }
             await ClickOrDrag(r, p, q);
             if (sends && click && (r.button == null || r.button == "left") &&
@@ -517,7 +532,7 @@ partial class Guide
         Check();
         VerifyHandsFree();
         if (front.focus == IntPtr.Zero || !front.Matches(GetForegroundWindow(), true))
-            throw new InvalidOperationException("输入焦点已经变化，已停止键盘操作。");
+            throw new ActionBlocked("focus", "输入焦点已经变化，已停止键盘操作。");
     }
     async Task TypeText(string value, FieldProof proof)
     {

@@ -178,6 +178,7 @@ partial class Guide
                 e.Handled = true;
                 entry.Clear();
                 LeavePanel();
+                if (askKey!="" && (pauseReason=="editing" || pauseReason=="panel")) SetPaused(false,"user");
                 RefreshPanel();
             }
         };
@@ -270,7 +271,7 @@ partial class Guide
         if (value)
         {
             paused = true;
-            pauseReason = why;
+            pauseReason = interruption == "" ? why : "interrupted";
         }
         else
         {
@@ -288,6 +289,11 @@ partial class Guide
             reviewIndex = -1;
             answer = null;
             pauseReason = "";
+            if (interruption != "")
+            {
+                interruption = lastReason = "";
+                // Acknowledge only. No discarded step is ever replayed.
+            }
         }
         RefreshPanel();
         InvalidateVisual();
@@ -316,9 +322,14 @@ partial class Guide
         pauseButton.ToolTip = (paused ? (confirming ? "执行这一步 " : "继续当前步骤 ") : "暂停并保留进度 ") + pauseKey;
         Part<Button>("Stop").ToolTip = "结束教学并关闭面板 " + stopKey;
         dot.Fill = B(shared ? Signal : Muted);
-        string modeName = shared ? "系统鼠标" : "独立指针";
+        string modeName = askKey != "" ? "指哪问哪 · " + askKey : shared ? "系统鼠标" : "独立指针";
         string counter = totalSteps > 0 && currentStep > 0 && totalSteps < 100 ? "  " + currentStep + "/" + totalSteps : "";
-        kind.Text = modeName + (paused ? " · 暂停" : counter);
+        kind.Text = interruption != "" ? "需核对" + counter : modeName + (paused ? " · 暂停" : counter);
+        if (interruption != "")
+        {
+            pauseText.Text = "确认";
+            pauseButton.ToolTip = "解除暂停，不会重放已取消的操作";
+        }
         kind.Foreground = B(shared ? Signal : Muted);
         LabelControls();
         PaintOrbit();
@@ -329,14 +340,19 @@ partial class Guide
         field.BorderBrush = B(entry.IsKeyboardFocused || editing && !keyboardPanel ? Accent : Well);
         hint.Foreground = B(Muted);
         string message = shared ? "点击这里暂停，随时提问" : "提个问题，或输入「慢一点」";
+        if (askKey != "")
+            message = askPrompt == "" ? "指向控件按 " + askKey + "，也可先写问题" : "问题已记下。指向控件后按 " + askKey;
         if (phase == "observing")
             message = "正在等待页面更新，不会重复点击";
+        if (verifying!=null && verifying.active)
+            message = "轮到你了。操作后会自动核对。";
         if (deferPause)
             message = "已请求暂停，松开按键后停下";
         if (paused && pauseReason == "takeover")
             message = "鼠标已交给你，继续后重新定位";
         else if (paused)
             message = confirming ? "准备好后，点「执行」" : "已暂停，可以提问或回看";
+        if (interruption != "") message = lastReason + " 确认不会重放。";
         if (reviewIndex >= 0)
             message = "正在回看讲解，再点回看可翻到前一步";
         if (answer != null)
@@ -391,6 +407,13 @@ partial class Guide
             return;
         }
         LeavePanel();
+        if (askKey != "" && k != "继续" && k != "暂停")
+        {
+            askPrompt = cmd;
+            if (paused && (pauseReason == "editing" || pauseReason=="panel")) SetPaused(false, "user");
+            RefreshPanel();
+            return;
+        }
         if (k == "继续" || k == "播放" || k == "恢复" || k == "下一步" || k == "执行" || k == "resume")
         {
             SetPaused(false, "user");
@@ -524,6 +547,8 @@ partial class Guide
             handled = true;
             if ((int)w == 10 && panelHotkey)
                 EnterPanel();
+            else if ((int)w == 11 && askKey != "")
+                PinQuestion();
             else if ((int)w == 9)
                 Stop("用户按下停止键");
             else if ((int)w == 8)
@@ -565,12 +590,22 @@ partial class Guide
         double centerX = bar.Left + bar.Width / 2;
         compact = folded;
         var columns = Part<Grid>("Deck").ColumnDefinitions;
-        columns[1].Width = new GridLength(folded ? 0 : 170);
-        columns[2].Width = new GridLength(folded ? 0 : 69);
-        columns[3].Width = new GridLength(folded ? 0 : 19);
+        bool ask=askKey!="";
+        bool simple=folded || ask;
+        columns[0].Width = new GridLength(ask && !folded ? 218 : 166);
+        columns[1].Width = new GridLength(simple ? 0 : 170);
+        columns[2].Width = new GridLength(simple ? 0 : 69);
+        columns[3].Width = new GridLength(simple ? 0 : 19);
         foreach (string id in new[] {"Modes","Tempo","Separator"})
-            Part<FrameworkElement>(id).Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
-        root.Width = folded ? 518 : 776;
+            Part<FrameworkElement>(id).Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
+        if (ask)
+        {
+            Part<Grid>("Lower").ColumnDefinitions[3].Width=new GridLength(0);
+            Part<Button>("Step").Visibility=Visibility.Collapsed;
+            entry.ToolTip="写下问题后按回车，再把鼠标移到控件上按 "+askKey+"。";
+            entry.MaxLength=140;
+        }
+        root.Width = folded ? 518 : ask ? 570 : 776;
         dockScale = Math.Min(1, (wide - 4) / root.Width);
         bar.Width = root.Width * dockScale;
         bar.Left = centerX - bar.Width / 2;
@@ -640,6 +675,8 @@ partial class Guide
                 return;
             }
             RestoreFromDock();
+            WatchReview();
+            WatchInspection();
             CheckNativeHint();
             if (++themeTick == 8)
             {
