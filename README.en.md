@@ -26,6 +26,8 @@ The seven read-only tools include `point_here` for one-call guidance on a known 
 
 ### Find a tool and try it yourself
 
+After upgrading in Antigravity, stop the old lesson with F9. Open **Plugins → Installed → MCP Servers**, choose **More → Restart** for `guidemouse`, and start a new chat. A successful installer check can coexist with an old live connection. Check the connected version using `status()` in full mode, `control(action="status")` in lite mode or `start()` in read-only mode. Expect `4.13.0`. Use `stop()` after a read-only check.
+
 On a Windows PC with a configured DeepSeek Harness `guidemouse` profile, open `Teach-GuideMouse.cmd`. Enter one question, switch to your app and press F7. Try “Show me where to insert a table. Wait for me to switch tabs, then check for the Table button.” F8 pauses or resumes the lesson. F9 stops it.
 
 The model chooses one target from a compact inventory. A virtual pointer shows where to look. If you choose the wrong tab in a supported group, the tip helps you correct it. The lesson never clicks for you. The app name, question, control labels, states and short visual hints go to your configured model. Images stay local. Avoid sensitive windows. Model usage is billed by your provider.
