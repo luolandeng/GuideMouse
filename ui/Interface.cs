@@ -579,7 +579,7 @@ partial class Guide
                 // Preserve every named control. The model still picks the target.
                 bool tabs=r.shape=="tabs" && result.items.Where(i=>i.kind=="tab" && i.group!="")
                     .GroupBy(i=>i.group).Any(g=>g.Count()>=3 && g.Count(i=>i.state=="selected")==1);
-                if(!tabs)
+                if(!tabs && r.shape!="names")
                 {
                     await OutlineIcons(result,window);
                     if(r.capture==true)await CaptionButtons(result,window);

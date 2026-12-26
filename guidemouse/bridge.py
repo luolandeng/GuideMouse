@@ -304,6 +304,7 @@ _ACTIONS = frozenset(
     {
         "screenshot",
         "inspect_ui",
+        "point_here",
         "explain_ui",
         "teach_ui",
         "click_and_verify",

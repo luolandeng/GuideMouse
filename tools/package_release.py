@@ -71,6 +71,8 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
             "THIRD_PARTY.md",
             "docs/validation.md",
             "setup.ps1",
+            "setup_guide.py",
+            "Install-GuideMouse.cmd",
             "接口.md",
             "server.py",
             "ask_here.py",
@@ -81,6 +83,7 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
             "install_antigravity.py",
             "mcp-example.json",
             "requirements.txt",
+            "windows-py312.json",
         ]
     }
     common.update(sources("guidemouse/*.py"))
@@ -131,7 +134,7 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
                 raise ValueError(name)
             code["replay/media/" + name] = folder / name
     archive(
-        out / "GuideMouse-Web-v4.12.0.zip",
+        out / "GuideMouse-Web-v4.13.0.zip",
         "GuideMouse-Web",
         web
         | sources("ADAPTERS.md")
@@ -139,9 +142,9 @@ def build(out: Path, media: Path, covers: Path, include_media: bool = False):
         | sources("THIRD_PARTY.md")
         | sources("adapters/*.py"),
     )
-    archive(out / "GuideMouse-MCP-v4.12.0.zip", "GuideMouse-MCP", package)
+    archive(out / "GuideMouse-MCP-v4.13.0.zip", "GuideMouse-MCP", package)
     label = "源码含实录" if include_media else "源码"
-    archive(out / f"GuideMouse-v4.12.0-{label}.zip", "GuideMouse-source", code)
+    archive(out / f"GuideMouse-v4.13.0-{label}.zip", "GuideMouse-source", code)
 
 
 if __name__ == "__main__":

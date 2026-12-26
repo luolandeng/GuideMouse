@@ -49,7 +49,7 @@ async def main(args):
 
             st = await call("status")
             print(st["version"], st["connection"], flush=True)
-            assert st["version"] == "4.12.0" and not st["active"]
+            assert st["version"] == "4.13.0" and not st["active"]
             await call("start", pointer="shared", compact=True, mode="teach", speed=args.speed)
             disconnect = False
             start = time.monotonic()

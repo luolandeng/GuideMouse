@@ -18,6 +18,7 @@ from mcp.client.stdio import stdio_client
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import teach_here as quick
+from guidemouse.direct import location_question, lookup, named_point
 from guidemouse.outline import compact, model_input
 from guidemouse.step import Step, explicit_result
 
@@ -78,6 +79,74 @@ class QuickTests(unittest.TestCase):
         safe = compact(raw)
         self.assertIn("abcdef012345-1", json.dumps(safe))
         self.assertNotIn("private", json.dumps(safe))
+
+    def test_local_question(self):
+        for phrase in ("选项二在哪里", "“选项二”在哪儿？", "请问「选项二」选项卡在哪?", "选项二按钮在哪里"):
+            self.assertEqual(location_question(phrase), "选项二")
+        for phrase in (
+            "帮我打开选项二",
+            "选项二在哪里，等我点",
+            "选项二有什么用？",
+            "选项二在哪里，核对一下",
+        ):
+            self.assertIsNone(location_question(phrase))
+
+    def test_local_match(self):
+        self.assertEqual(lookup(view(self.target), "选项二"), self.target)
+        for v in [
+            view(control(enabled=False)),
+            view(control(source="ocr")),
+            view(control(source="pixels")),
+            view(control(role="edit")),
+            view(control(), control(reference="abcdef012345-2", enabled=False)),
+            view(control(name="选项二和三")),
+            {"state": "protected"},
+        ]:
+            self.assertIsNone(lookup(v, "选项二"))
+
+    def test_fast_mcp(self):
+        owner = {"app": "fixture.exe", "hwnd": 1}
+        target = Mock(return_value=owner)
+        request = Mock(
+            side_effect=[self.status, {"interface": view(self.target)}, {"interface": {"shown": True}}]
+        )
+        result = named_point(request, target, "FIXTURE.exe", "选项二", None)
+        self.assertTrue(result["shown"])
+        self.assertEqual([c.args[0] for c in request.call_args_list], ["status", "ui_probe", "ui_show"])
+        self.assertFalse(request.call_args_list[1].kwargs["capture"])
+        self.assertEqual(request.call_args.kwargs["target"], self.target["reference"])
+
+    def test_no_other_window(self):
+        owner = {"app": "fixture.exe", "hwnd": 1}
+        target = Mock(return_value=owner)
+        request = Mock()
+        self.assertEqual(named_point(request, target, "other", "选项二", None)["state"], "switch_required")
+        request.assert_not_called()
+        for mode in ({"paused": True}, {"pointer": "shared"}, {"active": False}):
+            request = Mock(return_value={**self.status, **mode})
+            self.assertFalse(named_point(request, target, "fixture", "选项二", None)["shown"])
+            request.assert_called_once_with("status")
+        target.side_effect = [owner, owner, {**owner, "hwnd": 2}]
+        request = Mock(side_effect=[self.status, {"interface": view(self.target)}])
+        self.assertFalse(named_point(request, target, "fixture", "选项二", None)["shown"])
+        self.assertEqual(request.call_count, 2)
+
+    def test_local_stop(self):
+        request = Mock(
+            side_effect=[
+                {"interface": view(self.target)},
+                self.status,
+                {"interface": {"shown": True}},
+                {"active": False},
+            ]
+        )
+        self.assertEqual(quick.local_tip(request, self.owner, "选项二", Mock()), {"state": "stopped"})
+        self.assertEqual(
+            [c.args[0] for c in request.call_args_list], ["ui_probe", "status", "ui_show", "status"]
+        )
+        self.assertIsNone(
+            quick.local_tip(Mock(return_value={"interface": view()}), self.owner, "选项二", Mock())
+        )
 
     def test_tab_scope_retains_icon_lookup(self):
         self.assertTrue(quick.tab_question("请切到对应的选项卡。"))

@@ -1,4 +1,4 @@
-# GuideMouse MCP 4.12.0 预览版
+# GuideMouse MCP 4.13.0 预览版
 
 [English](README.en.md) · [使用接口](接口.md) · [浏览器与 MuMu](ADAPTERS.md) · [验收记录](docs/validation.md) · [GPL 3.0](LICENSE) · [依赖与素材](THIRD_PARTY.md)
 
@@ -8,7 +8,7 @@
 
 默认使用独立指针，不占用你的鼠标。需要 AI 实际点击时，再授权使用共享指针。
 
-**[下载 4.12.0 预览版](https://github.com/luolandeng/GuideMouse/releases/tag/v4.12.0)** · [安装步骤](#快速开始) · [WPS 跟练实录](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-WPS.mp4) · [实测数据](docs/validation.md)
+**[下载 Windows 运行包](https://github.com/luolandeng/GuideMouse/releases/download/v4.13.0/GuideMouse-MCP-v4.13.0.zip)** · [4.13.0 预览版](https://github.com/luolandeng/GuideMouse/releases/tag/v4.13.0) · [安装步骤](#快速开始) · [WPS 跟练实录](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-WPS.mp4) · [实测数据](docs/validation.md)
 
 ![在真实 WPS 文字窗口里先误选审阅，改选插入后核对表格按钮](docs/wps.gif)
 
@@ -22,7 +22,7 @@
 | 不知道按钮在哪里 | 用 `Teach-GuideMouse.cmd` 先说目标，再按 F7 |
 | 知道位置，想问按钮的用途 | 用 `Ask-GuideMouse.cmd` 指向按钮，按 F7 |
 
-两个 F7 入口都需要 Windows 版 DeepSeek Harness 和事先配置好的 `guidemouse` 专用配置。安装包不含模型账号或密钥。使用其他 MCP 客户端无需安装 DeepSeek Harness。
+**先试一次，不用模型账号。** 安装后打开 `Teach-GuideMouse.cmd`，输入 `/找 插入`，切回软件后按 F7。只在本机找同名控件，不会点击。问用途、让模型选目标和复核操作时，两个 F7 入口需要 Windows 版 DeepSeek Harness 和配置好的 `guidemouse` 专用配置。安装包不含模型账号或密钥。使用其他 MCP 客户端无需安装 DeepSeek Harness。
 
 ### 不知道按钮在哪儿
 
@@ -82,56 +82,32 @@ F7 入口需要本机已有 `guidemouse` 专用 DSH 配置和 Python 环境。�
 
 ## 快速开始
 
-准备 Windows x64、64 位 Python 3.11 或 3.12 和 .NET Framework 4.8。下载 [Windows 运行包](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-MCP-v4.12.0.zip)，解压后进入含有 `setup.ps1` 的目录。
+准备 Windows x64、64 位 Python 3.11 或 3.12 和 .NET Framework 4.8。请先[下载 Windows 运行包](https://github.com/luolandeng/GuideMouse/releases/download/v4.13.0/GuideMouse-MCP-v4.13.0.zip)，完整解压到准备长期保留的文件夹。首次安装要联网下载 Python 依赖。移动目录会使启动路径失效。
 
-第一次试用，建议先在 PowerShell 里准备环境，生成只读配置。
+**反重力用户**安装好 Antigravity CLI 后，双击 `Install-GuideMouse.cmd`。看到“安装完成”后重新连接 MCP，开一个新对话。已有旧版请看[升级步骤](#在-antigravity-中试用)。首次接入默认只读，7 个工具可以指路和核对操作，没有截图或点击工具。模型会收到控件信息，请避开隐私窗口。
 
-```powershell
-.\setup.ps1 -Client Json -Check
-.\.venv\Scripts\python.exe -X utf8 check_mcp.py --ask-only --json
-```
+**其他客户端**在解压目录里运行 `.\Install-GuideMouse.cmd --client json`。将生成的 `.venv/guidemouse.json` 中的条目合并到客户端的 `mcpServers`，重新连接。Codex 可用 `--client toml`。这两种方式都不会自动修改客户端配置。
 
-把输出的 `guidemouse` 条目合并到客户端的 `mcpServers`，重新连接。只读模式有 6 个工具，可以指示位置和核对操作，没有桌面点击或截图工具。模型会收到控件信息，请避开隐私窗口。
+只读跟练可以这样试。先在目标软件中打开一份空白练习文档，然后问助手。
 
-需要连续演示或已授权的输入时，可以改用以下命令之一。
+> 用 GuideMouse 指给我看“插入”在哪里。我自己点，你再帮我核对。
 
-```powershell
-.\setup.ps1                      # Antigravity，自动注册 15 个工具并安装 Skill
-.\setup.ps1 -Client Json         # 输出通用 MCP 配置
-.\setup.ps1 -Client Toml -Full   # 输出 Codex 的完整模式配置
-```
-
-脚本在当前目录创建独立 Python 环境，安装依赖并自检。源码版会先编译 Windows 主机。加 `-Check` 仅准备环境并预览注册，不改客户端配置。若找不到反重力 CLI，可加 `-Agy "C:\路径\agy.exe"`。JSON 和 TOML 需要合并进相应客户端的配置。只需一次连接。
-
-首次试用可以这样说。
-
-> 我已经打开 Windows 画图。用 GuideMouse 指给我看在哪里切换画笔，只讲解，让我自己点。
+讲解时保持练习窗口在前台。需要真实输入能力时，可选用 `--lite`（15 个工具）或 `--full`（38 个工具）。共享指针操作需要单独授权。
 
 双击可选 Web 包里的 `web/index.html`，可离线看浏览器版。网页指针只在当前页面演示。实测平台为 Windows，其他系统尚未验收。原生桌面和 CAD 功能仅支持 Windows。
 
 ## 在 Antigravity 中试用
 
-已在 Windows x64、Python 3.12、Antigravity CLI 1.6.1 上测试。请先安装 Antigravity CLI 并完成登录。在准备长期保留的目录解压运行包或检出源码。安装器会登记当前 Python 和服务的绝对路径。
+在已登录反重力的电脑上，可从解压目录执行以下命令。首次接入选第一行。已有旧版且准备切换时选第二行。只想预览可在末尾加 `--check`。
 
 ```powershell
-# 在项目根目录执行
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# 只有源码版需要在本机编译 Windows 渲染程序
-if (!(Test-Path .\runtime\GuideMouse.Host.exe)) { .\build.ps1 }
-
-# 先检查，再注册精简版 MCP 并安装教学 Skill
-.\.venv\Scripts\python.exe install_antigravity.py --lite --check
-.\.venv\Scripts\python.exe install_antigravity.py --lite
-agy mcp list
+.\Install-GuideMouse.cmd --client antigravity
+.\Install-GuideMouse.cmd --upgrade
 ```
 
-如果系统找不到 agy，给安装器加上 `--agy "C:\路径\agy.exe"`，并用相同路径运行 CLI。需要全部 38 个工具时，两条安装命令都去掉 `--lite`。安装器会先自检，再通过 `agy mcp add` 注册服务，将技能文件放到 `~/.gemini/config/skills/guidemouse/SKILL.md`。遇到不同的同名配置或技能会停止，已有内容保持原样。安装器不会修改权限。
+升级会保留旧目录，将原服务条目和教学 Skill 备份到 `~/.gemini/config/guidemouse-随机目录/`，然后切换到本目录的只读模式。想保留精简或完整工具集，请在升级时加 `--lite` 或 `--full`。遇到已禁用的注册、额外配置或手工编辑过的技能文件，安装器会停止。若找不到 CLI，加 `--agy "C:\路径\agy.exe"`。
 
-重新连接反重力，在新对话里试试下面这句话。
-
-> 用 GuideMouse 的独立指针演示两步，先移到屏幕左上区域，再移到中央，用中文气泡解释。不要截图或点击，完成后停止并报告步数。
+可以用 `agy mcp list` 查注册状态。若新对话看不到 `point_here`，检查是否选了只读模式，重新连接服务。源码版会先编译 Windows 主机。此前的 `setup.ps1` 保留精简模式默认值，增加 `-AskOnly` 和 `-Upgrade`。
 
 首次调用时按客户端提示确认工具权限。非交互模式可能因无法弹出确认框而拒绝调用。可在交互式会话中逐项确认。无需关闭全局权限检查。
 
@@ -222,4 +198,4 @@ python -X utf8 check_mcp.py --lite --json
 
 GuideMouse 本版代码采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）。允许商用和收费分发。分发受协议覆盖的改版时，须保留相关声明，按 GPL 第 3 版授权。分发二进制程序时，须按协议向接收者提供对应源码。
 
-[本版完整源码及构建脚本](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-Source-v4.12.0.zip) · [第三方依赖与录屏说明](THIRD_PARTY.md)
+[本版完整源码及构建脚本](https://github.com/luolandeng/GuideMouse/releases/download/v4.13.0/GuideMouse-Source-v4.13.0.zip) · [第三方依赖与录屏说明](THIRD_PARTY.md)

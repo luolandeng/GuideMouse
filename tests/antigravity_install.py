@@ -50,7 +50,29 @@ def main():
         result = subprocess.run(cmd, capture_output=True, env=env, timeout=60)
         assert result.returncode != 0 and b"entry differs" in result.stderr
         assert config.read_bytes() == installed
-        print("PASS Antigravity: preview, registration, Skill, repeat, conflict protection")
+        target = config.parent / "skills/guidemouse/SKILL.md"
+        original = target.read_bytes()
+        upgrade = [*cmd, "--ask-only", "--upgrade"]
+        subprocess.run([*upgrade, "--check"], check=True, env=env, timeout=60)
+        assert config.read_bytes() == installed and not list(config.parent.glob("guidemouse-*"))
+        target.write_bytes(b"user edits")
+        assert subprocess.run(upgrade, capture_output=True, env=env, timeout=60).returncode != 0
+        assert target.read_bytes() == b"user edits" and config.read_bytes() == installed
+        target.write_bytes(original)
+        disabled = json.loads(installed)
+        disabled["mcpServers"]["guidemouse"]["disabled"] = True
+        config.write_text(json.dumps(disabled), encoding="utf8")
+        assert subprocess.run(upgrade, capture_output=True, env=env, timeout=60).returncode != 0
+        assert json.loads(config.read_bytes()) == disabled
+        config.write_bytes(installed)
+        subprocess.run(upgrade, check=True, env=env, timeout=60)
+        updated = json.loads(config.read_bytes())["mcpServers"]
+        assert updated["gm-preserve-test"] == other
+        assert updated["guidemouse"]["args"][-1] == "--ask-only"
+        (backup,) = config.parent.glob("guidemouse-*")
+        assert json.loads((backup / "entry.json").read_bytes()) == rows["guidemouse"]
+        assert (backup / "SKILL.md").read_bytes() == original
+        print("PASS Antigravity: preview, install, repeat, conflict, disabled, edits, upgrade, backup")
 
 
 if __name__ == "__main__":

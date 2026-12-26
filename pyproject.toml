@@ -1,6 +1,6 @@
 [project]
 name = "guidemouse-mcp"
-version = "4.12.0"
+version = "4.13.0"
 description = "On-screen Windows lessons with a virtual pointer, tooltips and step verification over MCP"
 readme = "README.md"
 requires-python = ">=3.11"

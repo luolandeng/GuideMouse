@@ -1,4 +1,4 @@
-# GuideMouse MCP 4.12.0 preview
+# GuideMouse MCP 4.13.0 preview
 
 [简体中文](README.md) · [Browser and emulator adapters](ADAPTERS.md) · [GPL 3.0](LICENSE) · [Dependencies](THIRD_PARTY.md)
 
@@ -8,7 +8,7 @@ Connect it to an MCP-compatible assistant and ask, “Show me how to draw two co
 
 The default virtual pointer leaves your mouse free. Authorize shared mode only when you want the assistant to click for you.
 
-**[Download the 4.12.0 preview](https://github.com/luolandeng/GuideMouse/releases/tag/v4.12.0)** · [Windows ZIP](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-MCP-v4.12.0.zip) · [WPS recording](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-WPS.mp4) · [Test results in Chinese](docs/validation.md)
+**[Download the 4.13.0 preview](https://github.com/luolandeng/GuideMouse/releases/tag/v4.13.0)** · [Windows ZIP](https://github.com/luolandeng/GuideMouse/releases/download/v4.13.0/GuideMouse-MCP-v4.13.0.zip) · [WPS recording](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-WPS.mp4) · [Test results in Chinese](docs/validation.md)
 
 ![The learner selects Review, corrects it to Insert and sees the Table button confirmed in WPS Writer](docs/wps.gif)
 
@@ -16,14 +16,13 @@ The default virtual pointer leaves your mouse free. Authorize shared mode only w
 
 ### Start with read-only guidance
 
-On Windows x64 with 64-bit Python 3.11 or 3.12 and .NET Framework 4.8, extract the Windows ZIP and open PowerShell in the folder containing `setup.ps1`.
+On Windows x64 with 64-bit Python 3.11 or 3.12 and .NET Framework 4.8, extract the Windows ZIP to a permanent folder. The first installation downloads Python dependencies.
 
-```powershell
-.\setup.ps1 -Client Json -Check
-.\.venv\Scripts\python.exe -X utf8 check_mcp.py --ask-only --json
-```
+- With Antigravity CLI installed, double-click `Install-GuideMouse.cmd`. Reconnect the server and start a new chat. To switch an existing standard installation to this read-only version, run `.\Install-GuideMouse.cmd --upgrade`. The installer backs up the previous entry and skill first. Disabled, customized or unrecognized entries are left alone.
+- For other clients, run `.\Install-GuideMouse.cmd --client json` or use `--client toml`. Merge the generated entry from the printed file into your existing configuration and reconnect.
+- Use `--check` to preview registration. Add `--lite` or `--full` to explicitly choose a broader tool set. The legacy PowerShell wrapper still defaults to lite.
 
-Merge the printed `guidemouse` entry into your MCP client's `mcpServers` and reconnect. This six-tool mode can guide and verify a step without a desktop click or screenshot tool. The two optional F7 launchers require a separately configured DeepSeek Harness profile called `guidemouse`. Other MCP clients work independently of Harness.
+The seven read-only tools include `point_here` for one-call guidance on a known control in the foreground application. They cannot click or return screenshots. To try local lookup without a model, open `Teach-GuideMouse.cmd`, enter `/找 Insert`, switch to your app and press F7. General F7 questions need DeepSeek Harness with a configured `guidemouse` profile. Other MCP clients work independently of Harness.
 
 ### Find a tool and try it yourself
 
@@ -107,4 +106,4 @@ Short, reproducible lessons and bug reports are welcome. See the [contribution g
 
 GuideMouse code in this release is licensed under the [GNU GPL, version 3 only](LICENSE) (`GPL-3.0-only`). Commercial use and paid distribution are allowed. Covered modifications must be distributed under the same license. Distributors of binaries must make the corresponding source available under the GPL.
 
-[Complete corresponding source and build scripts](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-Source-v4.12.0.zip) · [Third-party notices](THIRD_PARTY.md)
+[Complete corresponding source and build scripts](https://github.com/luolandeng/GuideMouse/releases/download/v4.13.0/GuideMouse-Source-v4.13.0.zip) · [Third-party notices](THIRD_PARTY.md)

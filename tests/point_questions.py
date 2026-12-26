@@ -136,9 +136,15 @@ class QuestionTests(unittest.TestCase):
                 await c.initialize()
                 tools = {t.name: t.inputSchema for t in (await c.list_tools()).tools}
                 self.assertEqual(
-                    set(tools), {"start", "inspect_ui", "explain_ui", "teach_ui", "lesson_result", "stop"}
+                    set(tools), {"start", "point_here", "inspect_ui", "explain_ui", "teach_ui", "lesson_result", "stop"}
                 )
                 self.assertFalse(tools["start"].get("properties", {}))
+                for bad in [
+                    {"application": "wrong/path", "label": "插入"},
+                    {"application": "wps", "label": "插入", "wait_seconds": 6},
+                    {"application": "wps", "label": "插入", "pointer": "shared"},
+                ]:
+                    self.assertTrue((await c.call_tool("point_here", bad)).isError)
                 for bad in [
                     {"source": "cursor", "x": 5},
                     {"source": "point", "x": 7},

@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 [assembly:AssemblyTitle("GuideMouse")]
 [assembly:AssemblyProduct("GuideMouse MCP")]
-[assembly:AssemblyVersion("4.12.0.0")]
+[assembly:AssemblyVersion("4.13.0.0")]
 
 sealed class Request
 {
@@ -62,7 +62,7 @@ sealed class Request
 
 partial class Guide : FrameworkElement
 {
-    const string VersionTag = "4.12.0";
+    const string VersionTag = "4.13.0";
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 1024 * 256 };
     static readonly Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
     static readonly HashSet<string> jobs =

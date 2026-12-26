@@ -44,7 +44,7 @@ async def check(script, panel, lite=False, ask_only=False):
             else EXPECTED
         )
         if ask_only:
-            expected = {"start", "inspect_ui", "explain_ui", "teach_ui", "lesson_result", "stop"}
+            expected = {"start", "point_here", "inspect_ui", "explain_ui", "teach_ui", "lesson_result", "stop"}
         missing = expected - set(tools)
         if missing or len(tools) != len(expected):
             raise RuntimeError(f"工具清单不匹配，缺少 {sorted(missing)}")
@@ -63,7 +63,7 @@ async def check(script, panel, lite=False, ask_only=False):
             if panel:
                 try:
                     s = await call("start")
-                    if s.get("version") != "4.12.0" or s.get("pointer") != "virtual" or not s.get("active"):
+                    if s.get("version") != "4.13.0" or s.get("pointer") != "virtual" or not s.get("active"):
                         raise RuntimeError("只读入口版本或状态错误。")
                 finally:
                     await call("stop")
@@ -71,7 +71,7 @@ async def check(script, panel, lite=False, ask_only=False):
             return
 
         s = await call("status")
-        if s.get("version") != "4.12.0" or s["active"]:
+        if s.get("version") != "4.13.0" or s["active"]:
             raise RuntimeError("服务版本或初始状态不正确。")
         print(f"GuideMouse {s['version']}   ·   stdio MCP   ·   {len(tools)} 项工具")
         print(f"主屏 {s['width']} × {s['height']}   ·   Python {sys.version.split()[0]}")
@@ -99,7 +99,7 @@ def main():
     p.add_argument("server", nargs="?", type=Path, default=entry())
     profiles = p.add_mutually_exclusive_group()
     profiles.add_argument("--lite", action="store_true", help="Use the compact 15-tool profile")
-    profiles.add_argument("--ask-only", action="store_true", help="Use the read-only 6-tool profile")
+    profiles.add_argument("--ask-only", action="store_true", help="Use the read-only 7-tool profile")
     options = p.add_mutually_exclusive_group()
     options.add_argument(
         "--panel", action="store_true", help="Show the virtual dock briefly and verify its controls"

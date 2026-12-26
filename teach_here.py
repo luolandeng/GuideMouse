@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from ask_here import dsh_command, receive, settings, transmit
+from guidemouse.direct import location_question, scan
 from guidemouse.outline import model_input
 from guidemouse.step import Step
 
@@ -154,7 +155,42 @@ def tab_question(text):
     )
 
 
-def run(question, notify=None):
+def local_tip(request, owner, label, notify):
+    """Show a single, verified UIA label. Keep the normal reading interval and F8/F9."""
+    start = time.monotonic()
+    view, item = scan(request, label)
+    if not owner():
+        return {"state": "window_changed"}
+    if not item:
+        return None
+    notify("observe", dict(count=len(view["controls"]), ms=round((time.monotonic() - start) * 1000), size=0))
+    step = Step([item], request, owner, notify)
+    result = step.execute({"id": 1, "text": f"“{item['name']}”在这里。"})
+    if result.get("shown"):
+        notify("visible", {"local": True})
+        paused = None
+        while True:
+            status = request("status")
+            now = time.monotonic()
+            if not status.get("active"):
+                return {"state": "stopped"}
+            if status.get("paused"):
+                paused = paused or now
+                if now - paused > 75:
+                    return {"state": "paused_timeout"}
+            else:
+                if paused:
+                    step.hold_until += now - paused
+                    paused = None
+                if not owner():
+                    return {"state": "window_changed"}
+                if now >= step.hold_until:
+                    break
+            time.sleep(0.06)
+    return {**result, "local": True}
+
+
+def run(question, notify=None, *, local_only=False):
     """Capture only after the user selects the active application. Always release the virtual dock."""
     from guidemouse.bridge import Renderer
     from guidemouse.course import foreground
@@ -180,6 +216,16 @@ def run(question, notify=None):
     feedback = {}
     released = False
     try:
+        label = location_question(question)
+        if label:
+            request("start", pointer="virtual", compact=True)
+            if not owner():
+                return {"state": "window_changed"}
+            found = local_tip(request, owner, label, notify)
+            if found is not None:
+                return found
+        if local_only:
+            return {"state": "no_exact_match"}
         listener = Listener(address, family="AF_PIPE", authkey=key)
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf8", dir=directory, suffix=".yml", delete=False
@@ -203,7 +249,10 @@ def run(question, notify=None):
         )
         reader = threading.Thread(target=drain, args=(proc, feedback, notify), daemon=True)
         reader.start()
-        request("start", pointer="virtual", compact=True)
+        if not label:
+            request("start", pointer="virtual", compact=True)
+        elif not request("status").get("active"):
+            return {"state": "stopped"}
         if not owner():
             return {"state": "window_changed"}
         start = time.monotonic()
@@ -340,22 +389,26 @@ def main():
     if "--tool" in sys.argv:
         serve_tool()
         return
-    print("GuideMouse 4.12   /   DSH 快速跟练")
-    print("将问题与可见控件摘要发给配置的模型，使用模型额度。请避开隐私窗口。")
+    print("GuideMouse 4.13   /   快速跟练")
+    print("试试「插入」在哪里？精确匹配时只在本机定位。")
+    print("只在本机查找可输入 /找 插入。其他问题和未匹配的普通提问会发送问题和控件摘要给 DSH，使用模型额度。请避开隐私窗口。")
     print("操作由你完成。教学中 F8 暂停，F9 停止。")
     print("试一试「我要找书签，指给我看，等我自己操作。」")
     text = input("想学什么？回车取消。\n> ").lstrip("\ufeff").strip()
     if not text or not choose_application():
         return
-    print("正在联系 DSH，请让目标软件保持前台。", flush=True)
+    print("正在查找，请让目标软件保持前台。", flush=True)
     try:
-        result = run(text)
+        local_only = text.startswith("/找 ")
+        result = run(f"「{text[3:].strip()}」在哪里" if local_only else text, local_only=local_only)
         if result.get("shown") or result.get("passed"):
             print(result.get("answer") or ("已核对。" if result.get("passed") else "已在原处显示讲解。"))
         elif result["state"] == "stopped":
             print("已停止。")
         elif result["state"] == "window_changed":
             print("已切换窗口。本次讲解已停止，回到目标软件后可重新提问。")
+        elif result["state"] == "no_exact_match":
+            print("当前窗口没有找到唯一可用的同名控件。请检查名称或先展开工具栏。没有调用模型。")
         elif result["state"] == "client_error":
             print("DSH 没有正常完成。请检查模型连接或 guidemouse 配置。")
         elif result.get("state_match") and result.get("visual_goal"):

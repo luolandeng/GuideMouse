@@ -4,7 +4,7 @@ GuideMouse · Copyright © 2026 luolandeng
 
 GuideMouse code in this release is free software under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). You may redistribute and modify it under those terms. It is provided without any warranty, including the implied warranties of merchantability or fitness for a particular purpose.
 
-[Download the complete corresponding source for GuideMouse 4.12.0](https://github.com/luolandeng/GuideMouse/releases/download/v4.12.0/GuideMouse-Source-v4.12.0.zip), including the Windows host source, build scripts and build instructions. You can also [browse the tagged source](https://github.com/luolandeng/GuideMouse/tree/v4.12.0).
+[Download the complete corresponding source for GuideMouse 4.13.0](https://github.com/luolandeng/GuideMouse/releases/download/v4.13.0/GuideMouse-Source-v4.13.0.zip), including the Windows host source, build scripts and build instructions. You can also [browse the tagged source](https://github.com/luolandeng/GuideMouse/tree/v4.13.0).
 
 Third-party software, trademarks and third-party interface elements in recordings remain subject to their respective terms. Keep attribution and license files with any third-party code you redistribute.
 

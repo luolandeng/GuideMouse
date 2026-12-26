@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS = ("quick_step", "point_questions", "visual_review", "course", "cad_draft", "shaft_progress")
+TESTS = ("installer", "quick_step", "point_questions", "visual_review", "course", "cad_draft", "shaft_progress")
 
 
 def main():
